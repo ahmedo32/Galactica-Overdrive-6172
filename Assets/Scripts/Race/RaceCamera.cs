@@ -39,7 +39,7 @@ public class RaceCamera : MonoBehaviour
     {
         if (target == null || RaceTrack.Instance == null) return;
 
-        float z = target.position.z;
+        float z = ship.Distance;
         float follow = 7.1f;
         float height = 2.75f;
         Vector3 lag = -target.right * (ship.LateralVelocity * 0.035f);

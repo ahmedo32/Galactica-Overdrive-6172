@@ -12,11 +12,12 @@ public class RaceHud : MonoBehaviour
     Text calloutText;
     Text stageText;
     Text hintText;
+    Text rankText;
+    Text rankCountText;
     Image hullFill;
     Image flash;
     RectTransform[] speedLines;
     float flashAlpha;
-    float stageTimer = 3.4f;
     float hintTimer = 7.5f;
     const float HullWidth = 280f;
 
@@ -45,6 +46,13 @@ public class RaceHud : MonoBehaviour
         speedText.text = kmh.ToString();
         unitText.color = ship.IsBoosting ? DemoMaterials.Magenta : ship.IsDrafting ? DemoMaterials.Cyan : DemoMaterials.Amber;
 
+        if (RaceTrack.Instance != null)
+        {
+            int rank = RaceTrack.Instance.PlayerRank(ship.Distance);
+            rankText.text = Ordinal(rank);
+            rankCountText.text = "OF " + RaceTrack.Instance.RacerCount.ToString("00");
+        }
+
         int meters = Mathf.Max(0, Mathf.FloorToInt(ship.Distance));
         distanceText.text = meters.ToString("00000") + " M";
 
@@ -52,8 +60,9 @@ public class RaceHud : MonoBehaviour
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth * hull, 12f);
         hullFill.color = Color.Lerp(new Color(1f, 0.28f, 0.38f), new Color(0.45f, 1f, 0.75f), hull);
 
-        if (ship.IsBoosting) calloutText.text = "BOOST";
-        else if (ship.IsDrafting) calloutText.text = "SLIPSTREAM";
+        if (ship.IsRaceFinished) calloutText.text = "FINISH!";
+        else if (ship.IsBoosting) calloutText.text = "BOOST";
+        else if (ship.IsDrafting) calloutText.text = "OVERDRIVE";
         else if (!ship.BoostReady) calloutText.text = "BOOST CHARGING";
         else calloutText.text = "";
 
@@ -61,10 +70,9 @@ public class RaceHud : MonoBehaviour
         float pulse = 1f + Mathf.Sin(Time.unscaledTime * 16f) * 0.05f;
         calloutText.rectTransform.localScale = (ship.IsDrafting || ship.IsBoosting) ? Vector3.one * pulse : Vector3.one;
 
-        stageTimer -= Time.deltaTime;
-        Color stage = stageText.color;
-        stage.a = Mathf.Clamp01(stageTimer);
-        stageText.color = stage;
+        if (RaceTrack.Instance != null)
+            stageText.text = "LAP " + RaceTrack.Instance.LapNumber(ship.Distance).ToString("00")
+                + " / " + RaceTrack.Instance.TotalLapCount.ToString("00");
 
         hintTimer -= Time.deltaTime;
         Color hint = hintText.color;
@@ -103,16 +111,34 @@ public class RaceHud : MonoBehaviour
         CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E", 26, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 36f), DemoMaterials.Cyan, out _);
 
-        stageText = MakeText(canvasGo.transform, font, "STAGE 01    NEON CAUSEWAY", 16, TextAnchor.UpperCenter,
-            new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(700f, 28f), new Color(1f, 0.8f, 0.9f, 1f));
+        stageText = MakeText(canvasGo.transform, font, "STAGE 01    NEON CAUSEWAY", 22, TextAnchor.UpperCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(700f, 34f), new Color(1f, 0.8f, 0.9f, 1f));
+        stageText.fontStyle = FontStyle.Bold;
+
+        Image rankPanel = MakeImage(canvasGo.transform, new Color(0.02f, 0.04f, 0.1f, 0.86f));
+        RectTransform rankPanelRect = rankPanel.rectTransform;
+        rankPanelRect.anchorMin = Vector2.one;
+        rankPanelRect.anchorMax = Vector2.one;
+        rankPanelRect.pivot = Vector2.one;
+        rankPanelRect.anchoredPosition = new Vector2(-32f, -96f);
+        rankPanelRect.sizeDelta = new Vector2(220f, 132f);
+
+        MakeText(canvasGo.transform, font, "RACE POSITION", 16, TextAnchor.UpperRight,
+            Vector2.one, new Vector2(-50f, -108f), new Vector2(184f, 24f), Color.white);
+        rankText = MakeText(canvasGo.transform, font, "1ST", 58, TextAnchor.UpperRight,
+            Vector2.one, new Vector2(-50f, -128f), new Vector2(184f, 66f), DemoMaterials.Amber);
+        rankText.fontStyle = FontStyle.Bold;
+        rankCountText = MakeText(canvasGo.transform, font, "OF 05", 20, TextAnchor.UpperRight,
+            Vector2.one, new Vector2(-50f, -194f), new Vector2(184f, 28f), new Color(0.85f, 0.93f, 1f));
 
         speedText = MakeText(canvasGo.transform, font, "0", 78, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(-48f, 78f), new Vector2(320f, 90f), DemoMaterials.Amber);
         unitText = MakeText(canvasGo.transform, font, "KM/H", 18, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(-52f, 46f), new Vector2(160f, 24f), DemoMaterials.Amber);
 
-        distanceText = MakeText(canvasGo.transform, font, "00000 M", 22, TextAnchor.LowerCenter,
-            new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(240f, 30f), Color.white);
+        distanceText = MakeText(canvasGo.transform, font, "00000 M", 26, TextAnchor.LowerCenter,
+            new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(260f, 36f), Color.white);
+        distanceText.fontStyle = FontStyle.Bold;
 
         MakeText(canvasGo.transform, font, "HULL", 16, TextAnchor.LowerLeft,
             new Vector2(0f, 0f), new Vector2(48f, 74f), new Vector2(120f, 22f), new Color(1f, 1f, 1f, 0.7f));
@@ -167,6 +193,21 @@ public class RaceHud : MonoBehaviour
     static void CreateText(Transform parent, Font font, string content, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 sizeDelta, Color color, out Text text)
     {
         text = MakeText(parent, font, content, size, align, anchor, pos, sizeDelta, color);
+    }
+
+    static string Ordinal(int place)
+    {
+        int lastTwoDigits = place % 100;
+        if (lastTwoDigits >= 11 && lastTwoDigits <= 13)
+            return place + "TH";
+
+        switch (place % 10)
+        {
+            case 1: return place + "ST";
+            case 2: return place + "ND";
+            case 3: return place + "RD";
+            default: return place + "TH";
+        }
     }
 
     static Text MakeText(Transform parent, Font font, string content, int size, TextAnchor align, Vector2 anchor, Vector2 pos, Vector2 sizeDelta, Color color)

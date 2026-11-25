@@ -9,12 +9,15 @@ public class RaceTrack : MonoBehaviour
 {
     public static RaceTrack Instance { get; private set; }
 
-    const float RoadHalf = 8f;
+    const float RoadHalf = 10f;
+    const float LapLength = 600f;
+    const int TotalLaps = 3;
     const float Behind = 28f;
     const float Ahead = 220f;
     const float Step = 2f;
 
     Transform player;
+    GalacticaCoreController driver;
     Mesh roadMesh;
     Mesh shoulderMesh;
     Mesh vergeMesh;
@@ -29,6 +32,7 @@ public class RaceTrack : MonoBehaviour
     Vector2[] shoulderUv;
     int[] roadTris;
     int steps;
+    float raceStartDistance;
 
     Transform[] pylons;
     Transform[] blocks;
@@ -37,9 +41,36 @@ public class RaceTrack : MonoBehaviour
     Material[] blockMaterials;
 
     readonly List<GameObject> hazards = new List<GameObject>();
-    float nextRivalSpawn;
-
     public float HalfWidth => RoadHalf;
+    public float FinishDistance => raceStartDistance + LapLength * TotalLaps;
+    public int TotalLapCount => TotalLaps;
+    public int LaneCount => 3;
+    public float LaneWidth => RoadHalf * 2f / LaneCount;
+    public int RacerCount => CountLiveRivals() + 1;
+
+    public float LaneCenter(int lane)
+    {
+        int boundedLane = Mathf.Clamp(lane, 0, LaneCount - 1);
+        return -RoadHalf + (boundedLane + 0.5f) * LaneWidth;
+    }
+
+    public int LaneFor(float lateral)
+    {
+        float normalized = Mathf.InverseLerp(-RoadHalf, RoadHalf, lateral);
+        return Mathf.Clamp(Mathf.FloorToInt(normalized * LaneCount), 0, LaneCount - 1);
+    }
+
+    public int PlayerRank(float playerDistance)
+    {
+        int rank = 1;
+        for (int i = 0; i < RivalCar.Active.Count; i++)
+        {
+            RivalCar rival = RivalCar.Active[i];
+            if (rival != null && rival.IsAlive && rival.Distance > playerDistance)
+                rank++;
+        }
+        return rank;
+    }
 
     void Awake()
     {
@@ -56,30 +87,40 @@ public class RaceTrack : MonoBehaviour
 
     void Start()
     {
-        GalacticaCoreController ship = FindAnyObjectByType<GalacticaCoreController>();
-        if (ship != null) player = ship.transform;
+        driver = FindAnyObjectByType<GalacticaCoreController>();
+        if (driver != null)
+        {
+            player = driver.transform;
+            raceStartDistance = player.position.z;
+        }
 
         SnapLooseProps();
         while (CountLiveRivals() < 4)
-            SpawnRival(player != null ? player.position.z + 40f + CountLiveRivals() * 16f : 40f);
+        {
+            float z = raceStartDistance + 40f + CountLiveRivals() * 16f;
+            SpawnRival(z);
+        }
+
+        for (int lap = 1; lap <= TotalLaps; lap++)
+            CreateLapMarker(raceStartDistance + lap * LapLength, lap == TotalLaps);
 
         for (int i = 0; i < 5; i++)
-            hazards.Add(SpawnHazard((player != null ? player.position.z : 0f) + 55f + i * 28f));
+            hazards.Add(SpawnHazard(raceStartDistance + 55f + i * 28f));
     }
 
     void LateUpdate()
     {
         if (player == null)
         {
-            GalacticaCoreController ship = FindAnyObjectByType<GalacticaCoreController>();
-            if (ship == null) return;
-            player = ship.transform;
+            driver = FindAnyObjectByType<GalacticaCoreController>();
+            if (driver == null) return;
+            player = driver.transform;
+            raceStartDistance = player.position.z;
         }
 
-        float z = player.position.z;
+        float z = driver.Distance;
         Rebuild(z);
         PlaceScenery(z);
-        MaintainRivals(z);
         MaintainHazards(z);
     }
 
@@ -119,6 +160,12 @@ public class RaceTrack : MonoBehaviour
     {
         Vector3 center = new Vector3(CenterX(world.z), world.y, world.z);
         return Vector3.Dot(world - center, Right(world.z));
+    }
+
+    public int LapNumber(float distance)
+    {
+        float raceDistance = Mathf.Max(0f, distance - raceStartDistance);
+        return Mathf.Min(Mathf.FloorToInt(raceDistance / LapLength) + 1, TotalLaps);
     }
 
     void Allocate()
@@ -273,7 +320,7 @@ public class RaceTrack : MonoBehaviour
         for (int i = 0; i < pylons.Length; i++)
         {
             float z = pylonStart + (i / 2) * pylonSpacing;
-            float lateral = (i % 2 == 0) ? -9.7f : 9.7f;
+            float lateral = (i % 2 == 0) ? -(RoadHalf + 1.7f) : RoadHalf + 1.7f;
             pylons[i].position = PositionOnRoad(z, lateral, 1.7f);
             pylons[i].rotation = Quaternion.Euler(0f, HeadingDegrees(z), 0f);
             pylons[i].localScale = new Vector3(0.22f, 3.4f, 0.22f);
@@ -335,22 +382,15 @@ public class RaceTrack : MonoBehaviour
 
     void SnapLooseProps()
     {
-        TargetDamageable[] targets = FindObjectsByType<TargetDamageable>(FindObjectsSortMode.None);
+        TargetDamageable[] targets = FindObjectsByType<TargetDamageable>();
         foreach (TargetDamageable target in targets)
         {
             float z = target.transform.position.z;
-            float lateral = Mathf.Clamp(target.transform.position.x - CenterX(z), -RoadHalf + 1.5f, RoadHalf - 1.5f);
+            float lateral = Mathf.Clamp(LateralOf(target.transform.position), -RoadHalf + 1.5f, RoadHalf - 1.5f);
             target.transform.position = PositionOnRoad(z, lateral, 0.7f);
             target.transform.rotation = Quaternion.Euler(0f, HeadingDegrees(z), 0f);
             DemoMaterials.Paint(target.GetComponent<Renderer>(), DemoMaterials.Amber);
         }
-    }
-
-    void MaintainRivals(float playerZ)
-    {
-        if (CountLiveRivals() >= 4 || Time.time < nextRivalSpawn) return;
-        nextRivalSpawn = Time.time + 1.4f;
-        SpawnRival(playerZ + Random.Range(48f, 90f));
     }
 
     void MaintainHazards(float playerZ)
@@ -382,12 +422,23 @@ public class RaceTrack : MonoBehaviour
 
     void SpawnRival(float z)
     {
-        float lateral = Random.Range(-5.5f, 5.5f);
+        float lateral = Random.Range(-RoadHalf + 1.5f, RoadHalf - 1.5f);
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = "Rival";
         go.transform.localScale = new Vector3(1.5f, 0.8f, 2.5f);
         go.transform.position = PositionOnRoad(z, lateral, 0.5f);
-        go.AddComponent<RivalCar>();
+        go.AddComponent<RivalCar>().InitializeAt(z, lateral);
+    }
+
+    void CreateLapMarker(float z, bool finish)
+    {
+        GameObject marker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        marker.name = finish ? "FinishLine" : "LapLine";
+        Destroy(marker.GetComponent<Collider>());
+        marker.transform.position = PositionOnRoad(z, 0f, 0.05f);
+        marker.transform.rotation = Quaternion.Euler(0f, HeadingDegrees(z), 0f);
+        marker.transform.localScale = new Vector3(RoadHalf * 2f, 0.06f, 0.7f);
+        DemoMaterials.Paint(marker.GetComponent<Renderer>(), finish ? DemoMaterials.Magenta : DemoMaterials.Cyan);
     }
 
     GameObject SpawnHazard(float z)

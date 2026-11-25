@@ -13,10 +13,10 @@ public class GalacticaCoreController : MonoBehaviour
     [SerializeField] private float minSpeed = 10f;
     [SerializeField] private float acceleration = 15f;
     [SerializeField] private float steerSpeed = 16f;
-    [SerializeField] private float trackHalfWidth = 8f;
 
     float currentForwardSpeed;
     float bonusSpeed;
+    float distanceAlongTrack;
     float speedScale = 1f;
     float lateralOffset;
     float lateralVelocity;
@@ -25,6 +25,7 @@ public class GalacticaCoreController : MonoBehaviour
     float invulnTimer;
     float displayedBank;
     bool drafting;
+    bool raceFinished;
 
     const float BoostDuration = 1.15f;
     const float BoostCooldownTime = 5f;
@@ -50,13 +51,14 @@ public class GalacticaCoreController : MonoBehaviour
     public float CruiseSpeed => currentForwardSpeed;
     public float Speed01 => Mathf.Clamp01(TravelSpeed / (maxSpeed + 18f));
     public float HullNormalized => maxHullHealth <= 0f ? 0f : Mathf.Clamp01(currentHullHealth / maxHullHealth);
-    public float Distance => transform.position.z;
+    public float Distance => distanceAlongTrack;
     public float LateralOffset => lateralOffset;
     public float LateralVelocity => lateralVelocity;
     public float BankAngle => displayedBank;
     public bool IsDrafting => drafting;
     public bool IsBoosting => boostTimer > 0f;
     public bool BoostReady => boostCooldown <= 0f;
+    public bool IsRaceFinished => raceFinished;
 
     void Awake()
     {
@@ -68,12 +70,19 @@ public class GalacticaCoreController : MonoBehaviour
         if (body == null) body = gameObject.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
+
+        if (GetComponent<Collider>() == null)
+        {
+            BoxCollider hitbox = gameObject.AddComponent<BoxCollider>();
+            hitbox.size = new Vector3(1.6f, 1.2f, 1.5f);
+        }
     }
 
     void Start()
     {
         currentHullHealth = maxHullHealth;
         currentForwardSpeed = baseSpeed;
+        distanceAlongTrack = transform.position.z;
         lateralOffset = RaceTrack.Instance != null
             ? RaceTrack.Instance.LateralOf(transform.position)
             : transform.position.x;
@@ -166,8 +175,9 @@ public class GalacticaCoreController : MonoBehaviour
         else
             currentForwardSpeed = Mathf.MoveTowards(currentForwardSpeed, baseSpeed, acceleration * 0.55f * Time.deltaTime);
 
-        float desiredLateral = steer * steerSpeed;
-        float response = steer == 0f ? 42f : 28f;
+        float speedFactor = Mathf.Lerp(0.78f, 1.12f, Mathf.InverseLerp(minSpeed, maxSpeed, currentForwardSpeed));
+        float desiredLateral = steer * steerSpeed * speedFactor;
+        float response = steer == 0f ? 16f : 30f;
         lateralVelocity = Mathf.MoveTowards(lateralVelocity, desiredLateral, response * Time.deltaTime);
     }
 
@@ -203,7 +213,7 @@ public class GalacticaCoreController : MonoBehaviour
             boostCooldown = BoostCooldownTime;
         }
 
-        float extra = (drafting ? 8f : 0f) + (boostTimer > 0f ? 14f : 0f);
+        float extra = boostTimer > 0f ? 14f : 0f;
         float rate = extra > bonusSpeed ? 26f : 14f;
         bonusSpeed = Mathf.MoveTowards(bonusSpeed, extra, rate * Time.deltaTime);
     }
@@ -211,13 +221,16 @@ public class GalacticaCoreController : MonoBehaviour
     void MoveAlongRoad(float dt)
     {
         RaceTrack track = RaceTrack.Instance;
+        if (raceFinished) return;
+
         float speed = TravelSpeed;
-        float z = transform.position.z + speed * dt;
+        distanceAlongTrack = Mathf.Min(distanceAlongTrack + speed * dt, track.FinishDistance);
+        float z = distanceAlongTrack;
 
         float push = -track.Curvature(z) * Mathf.Min(speed, 38f) * 7.5f;
         lateralVelocity = Mathf.Clamp(lateralVelocity + push * dt, -steerSpeed * 1.4f, steerSpeed * 1.4f);
 
-        float limit = trackHalfWidth - 1.15f;
+        float limit = track.HalfWidth - 1.15f;
         lateralOffset += lateralVelocity * dt;
         if (lateralOffset > limit)
         {
@@ -231,16 +244,17 @@ public class GalacticaCoreController : MonoBehaviour
         }
 
         transform.position = track.PositionOnRoad(z, lateralOffset, 0.5f);
+        raceFinished = distanceAlongTrack >= track.FinishDistance;
     }
 
     void UpdateBank(float dt)
     {
         float steerVisual = Mathf.Clamp(lateralVelocity / Mathf.Max(0.01f, steerSpeed), -1f, 1f);
-        float curve = RaceTrack.Instance.Curvature(transform.position.z) * Mathf.Min(TravelSpeed, 38f);
-        float targetBank = Mathf.Clamp(-steerVisual * 18f - curve * 42f, -24f, 24f);
+        float curve = RaceTrack.Instance.Curvature(distanceAlongTrack) * Mathf.Min(TravelSpeed, 38f);
+        float targetBank = Mathf.Clamp(-steerVisual * 24f - curve * 42f, -28f, 28f);
         displayedBank = Mathf.Lerp(displayedBank, targetBank, 1f - Mathf.Exp(-8f * dt));
 
-        float heading = RaceTrack.Instance.HeadingDegrees(transform.position.z) + steerVisual * 8f;
+        float heading = RaceTrack.Instance.HeadingDegrees(distanceAlongTrack) + steerVisual * 8f;
         float nose = Mathf.Clamp((baseSpeed - currentForwardSpeed) * 0.1f, -3f, 4f);
         transform.rotation =
             Quaternion.AngleAxis(heading, Vector3.up) *

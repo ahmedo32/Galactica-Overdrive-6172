@@ -9,22 +9,24 @@ public class RivalCar : MonoBehaviour, IDamageable
     [SerializeField] private float speed = 22f;
     [SerializeField] private float health = 50f;
     [SerializeField] private float laneChangeSpeed = 3.5f;
-    [SerializeField] private float trackHalfWidth = 5.5f;
-
     float targetLaneX;
     float laneX;
+    float distanceAlongTrack;
     float nextLaneChangeTime;
     float paceBias;
     float dieTimer;
     bool dying;
+    bool positionInitialized;
     Color bodyColor;
     Renderer carRenderer;
     GalacticaCoreController player;
 
     public bool IsAlive => !dying;
+    public float Distance => distanceAlongTrack;
 
     void Awake()
     {
+        transform.localScale = new Vector3(2.4f, 1.05f, 3.8f);
         carRenderer = GetComponent<Renderer>();
         if (carRenderer == null) carRenderer = GetComponentInChildren<Renderer>();
         paceBias = Random.Range(0.94f, 1.05f);
@@ -46,10 +48,24 @@ public class RivalCar : MonoBehaviour, IDamageable
     void Start()
     {
         player = FindAnyObjectByType<GalacticaCoreController>();
-        if (RaceTrack.Instance != null)
+        if (!positionInitialized && RaceTrack.Instance != null)
+        {
             laneX = RaceTrack.Instance.LateralOf(transform.position);
-        else
+            distanceAlongTrack = transform.position.z;
+        }
+        else if (!positionInitialized)
+        {
             laneX = transform.position.x;
+            distanceAlongTrack = transform.position.z;
+        }
+    }
+
+    public void InitializeAt(float distance, float lateral)
+    {
+        distanceAlongTrack = distance;
+        laneX = lateral;
+        targetLaneX = lateral;
+        positionInitialized = true;
     }
 
     void Update()
@@ -70,7 +86,10 @@ public class RivalCar : MonoBehaviour, IDamageable
 
         PaceAgainstPlayer();
 
-        float z = transform.position.z + speed * Time.deltaTime;
+        distanceAlongTrack = Mathf.Min(
+            distanceAlongTrack + speed * Time.deltaTime,
+            RaceTrack.Instance.FinishDistance);
+        float z = distanceAlongTrack;
         laneX = Mathf.MoveTowards(laneX, targetLaneX, laneChangeSpeed * Time.deltaTime);
         transform.position = RaceTrack.Instance.PositionOnRoad(z, laneX, 0.5f);
 
@@ -81,33 +100,30 @@ public class RivalCar : MonoBehaviour, IDamageable
         if (Time.time >= nextLaneChangeTime)
             PickNewLane();
 
-        if (player != null && z < player.transform.position.z - 36f)
-            Place(player.transform.position.z + Random.Range(46f, 82f), Random.Range(-trackHalfWidth, trackHalfWidth));
     }
 
     void PaceAgainstPlayer()
     {
         if (player == null) return;
 
-        float gap = transform.position.z - player.transform.position.z;
+        float gap = distanceAlongTrack - player.Distance;
         float desired = player.CruiseSpeed * paceBias;
         if (gap > 20f) desired = player.CruiseSpeed * 0.92f;
         else if (gap < -8f) desired = player.CruiseSpeed * 1.08f;
         speed = Mathf.MoveTowards(speed, desired, 10f * Time.deltaTime);
     }
 
-    void Place(float z, float lateral)
-    {
-        laneX = lateral;
-        targetLaneX = lateral;
-        nextLaneChangeTime = Time.time + Random.Range(2.2f, 4.5f);
-        transform.position = RaceTrack.Instance.PositionOnRoad(z, lateral, 0.5f);
-        transform.rotation = Quaternion.Euler(0f, RaceTrack.Instance.HeadingDegrees(z), 0f);
-    }
-
     void PickNewLane()
     {
-        targetLaneX = Random.Range(-trackHalfWidth, trackHalfWidth);
+        if (RaceTrack.Instance != null)
+        {
+            int lane = Random.Range(0, RaceTrack.Instance.LaneCount);
+            float laneJitter = RaceTrack.Instance.LaneWidth * 0.18f;
+            targetLaneX = RaceTrack.Instance.LaneCenter(lane) + Random.Range(-laneJitter, laneJitter);
+        }
+        else
+            targetLaneX = Random.Range(-4f, 4f);
+
         nextLaneChangeTime = Time.time + Random.Range(2.4f, 4.8f);
     }
 
