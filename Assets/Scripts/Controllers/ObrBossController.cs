@@ -21,10 +21,13 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private int playerLane;
     private float laneDwellTime;
     private float currentSway;
+    private bool bombPlanned;
+    private int plannedBombLane;
 
     [Header("Hazard Spawning")]
     [SerializeField] private GameObject bombPrefab;
     [SerializeField] private float dropInterval = 3f;
+    [SerializeField] private float bombWarningDuration = 1f;
     private float nextDropTime = 0f;
 
     private Renderer orbRenderer;
@@ -55,6 +58,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
 
         if (player != null && RaceTrack.Instance != null)
             playerLane = LaneFor(player.LateralOffset);
+        nextDropTime = Time.time + dropInterval;
     }
 
     private void Update()
@@ -80,6 +84,11 @@ public class OrbBossController : MonoBehaviour, IDamageable
         // State Machine
         if (currentState == OrbState.Stunned)
         {
+            if (bombPlanned)
+            {
+                RaceHud.SetOrbWarning(false, plannedBombLane);
+                bombPlanned = false;
+            }
             stunTimer -= Time.deltaTime;
             if (stunTimer <= 0f)
             {
@@ -89,28 +98,41 @@ public class OrbBossController : MonoBehaviour, IDamageable
         }
 
         // Active State: Drop hazards onto the track
-        if (Time.time >= nextDropTime && bombPrefab != null)
+        if (bombPrefab == null) return;
+
+        if (!bombPlanned && Time.time >= nextDropTime - bombWarningDuration)
         {
-            nextDropTime = Time.time + dropInterval;
-            DropBomb();
+            PlanBomb();
         }
+
+        if (bombPlanned && Time.time >= nextDropTime)
+        {
+            DropBomb();
+            bombPlanned = false;
+            RaceHud.SetOrbWarning(false, plannedBombLane);
+            nextDropTime = Time.time + dropInterval;
+        }
+    }
+
+    private void PlanBomb()
+    {
+        float targetChance = Mathf.InverseLerp(1.5f, 4.5f, laneDwellTime);
+        plannedBombLane = Random.value < targetChance
+            ? playerLane
+            : LaneFor(currentSway);
+        bombPlanned = true;
+        RaceHud.SetOrbWarning(true, plannedBombLane);
     }
 
     private void DropBomb()
     {
         Vector3 dropPos = transform.position + Vector3.up * 0.4f;
         if (player != null && RaceTrack.Instance != null)
-        {
-            float targetChance = Mathf.InverseLerp(1.5f, 4.5f, laneDwellTime);
-            float lateral = currentSway;
-            if (Random.value < targetChance)
-                lateral = RaceTrack.Instance.LaneCenter(playerLane);
-
             dropPos = RaceTrack.Instance.PositionOnRoad(
                 player.Distance + forwardDistance,
-                lateral,
+                RaceTrack.Instance.LaneCenter(plannedBombLane),
                 hoverHeight + 0.4f);
-        }
+
         GameObject bomb = Instantiate(bombPrefab, dropPos, Quaternion.identity);
         bomb.transform.localScale = Vector3.one * 2.5f;
     }
@@ -149,6 +171,11 @@ public class OrbBossController : MonoBehaviour, IDamageable
     {
         currentState = OrbState.Stunned;
         stunTimer = stunDuration;
+        if (bombPlanned)
+        {
+            RaceHud.SetOrbWarning(false, plannedBombLane);
+            bombPlanned = false;
+        }
         Paint(stunnedColor);
         Debug.Log("<color=yellow>ORB STUNNED / DISABLED!</color>");
     }

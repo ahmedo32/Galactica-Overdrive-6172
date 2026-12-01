@@ -1,6 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
 
 public class GalacticaCoreController : MonoBehaviour
@@ -23,12 +23,19 @@ public class GalacticaCoreController : MonoBehaviour
     float boostTimer;
     float boostCooldown;
     float invulnTimer;
+    float carCollisionCooldown;
+    float laneReturnTimer;
+    float laneReturnOffset;
+    float overdriveCharge;
     float displayedBank;
     bool drafting;
     bool raceFinished;
+    readonly Dictionary<RivalCar, float> previousRivalGaps = new Dictionary<RivalCar, float>();
+    readonly HashSet<RivalCar> nearMissAwarded = new HashSet<RivalCar>();
 
     const float BoostDuration = 1.15f;
     const float BoostCooldownTime = 5f;
+    const float OverdriveActivationCost = 50f;
 
     [Header("Ship Status")]
     [SerializeField] private float maxHullHealth = 100f;
@@ -57,8 +64,9 @@ public class GalacticaCoreController : MonoBehaviour
     public float BankAngle => displayedBank;
     public bool IsDrafting => drafting;
     public bool IsBoosting => boostTimer > 0f;
-    public bool BoostReady => boostCooldown <= 0f;
+    public bool BoostReady => boostCooldown <= 0f && overdriveCharge >= OverdriveActivationCost;
     public bool IsRaceFinished => raceFinished;
+    public float OverdriveNormalized => overdriveCharge / 100f;
 
     void Awake()
     {
@@ -124,14 +132,21 @@ public class GalacticaCoreController : MonoBehaviour
     void Update()
     {
         if (RaceTrack.Instance == null) return;
+        if (raceFinished || currentHullHealth <= 0f)
+        {
+            UpdateEngine();
+            return;
+        }
 
         float dt = Time.deltaTime;
         invulnTimer -= dt;
+        carCollisionCooldown = Mathf.Max(0f, carCollisionCooldown - dt);
         boostTimer -= dt;
         boostCooldown -= dt;
         speedScale = Mathf.MoveTowards(speedScale, 1f, dt * 0.4f);
 
         ReadThrottleAndSteer();
+        UpdateOverdriveCharge();
         UpdateDraftAndBoost();
         MoveAlongRoad(dt);
         UpdateBank(dt);
@@ -177,6 +192,12 @@ public class GalacticaCoreController : MonoBehaviour
 
         float speedFactor = Mathf.Lerp(0.78f, 1.12f, Mathf.InverseLerp(minSpeed, maxSpeed, currentForwardSpeed));
         float desiredLateral = steer * steerSpeed * speedFactor;
+        if (laneReturnTimer > 0f && RaceTrack.Instance != null)
+        {
+            laneReturnTimer = Mathf.Max(0f, laneReturnTimer - Time.deltaTime);
+            float returnWeight = Mathf.Clamp01(laneReturnTimer / 0.8f);
+            desiredLateral += Mathf.Clamp((laneReturnOffset - lateralOffset) * 2.5f, -8f, 8f) * returnWeight;
+        }
         float response = steer == 0f ? 16f : 30f;
         lateralVelocity = Mathf.MoveTowards(lateralVelocity, desiredLateral, response * Time.deltaTime);
     }
@@ -207,8 +228,9 @@ public class GalacticaCoreController : MonoBehaviour
         if (kb != null && kb.leftShiftKey.wasPressedThisFrame) boostPressed = true;
         if (pad != null && pad.buttonSouth.wasPressedThisFrame) boostPressed = true;
 
-        if (boostPressed && boostCooldown <= 0f)
+        if (boostPressed && boostCooldown <= 0f && overdriveCharge >= OverdriveActivationCost)
         {
+            overdriveCharge -= OverdriveActivationCost;
             boostTimer = BoostDuration;
             boostCooldown = BoostCooldownTime;
         }
@@ -216,6 +238,56 @@ public class GalacticaCoreController : MonoBehaviour
         float extra = boostTimer > 0f ? 14f : 0f;
         float rate = extra > bonusSpeed ? 26f : 14f;
         bonusSpeed = Mathf.MoveTowards(bonusSpeed, extra, rate * Time.deltaTime);
+    }
+
+    void UpdateOverdriveCharge()
+    {
+        for (int i = 0; i < RivalCar.Active.Count; i++)
+        {
+            RivalCar rival = RivalCar.Active[i];
+            if (rival == null || !rival.IsAlive) continue;
+
+            float gap = rival.Distance - distanceAlongTrack;
+            float side = Mathf.Abs(RaceTrack.Instance.LateralOf(rival.transform.position) - lateralOffset);
+
+            float previousGap;
+            if (previousRivalGaps.TryGetValue(rival, out previousGap)
+                && previousGap > 0f && gap <= 0f
+                && side > 1.6f && side < RaceTrack.Instance.LaneWidth)
+                AddOverdriveCharge(30f);
+
+            previousRivalGaps[rival] = gap;
+
+            bool nearMiss = Mathf.Abs(gap) < 3.5f && side > 1.6f && side < 3.6f;
+            if (nearMiss && nearMissAwarded.Add(rival))
+                AddOverdriveCharge(20f);
+            else if (!nearMiss && Mathf.Abs(gap) > 5f)
+                nearMissAwarded.Remove(rival);
+        }
+
+        List<RivalCar> staleRivals = null;
+        foreach (KeyValuePair<RivalCar, float> entry in previousRivalGaps)
+        {
+            if (entry.Key == null || !RivalCar.Active.Contains(entry.Key))
+            {
+                if (staleRivals == null) staleRivals = new List<RivalCar>();
+                staleRivals.Add(entry.Key);
+            }
+        }
+
+        if (staleRivals != null)
+        {
+            for (int i = 0; i < staleRivals.Count; i++)
+            {
+                previousRivalGaps.Remove(staleRivals[i]);
+                nearMissAwarded.Remove(staleRivals[i]);
+            }
+        }
+    }
+
+    void AddOverdriveCharge(float amount)
+    {
+        overdriveCharge = Mathf.Min(100f, overdriveCharge + amount);
     }
 
     void MoveAlongRoad(float dt)
@@ -244,7 +316,11 @@ public class GalacticaCoreController : MonoBehaviour
         }
 
         transform.position = track.PositionOnRoad(z, lateralOffset, 0.5f);
-        raceFinished = distanceAlongTrack >= track.FinishDistance;
+        if (distanceAlongTrack >= track.FinishDistance)
+        {
+            raceFinished = true;
+            RaceHud.ShowRaceEnd(true);
+        }
     }
 
     void UpdateBank(float dt)
@@ -350,7 +426,7 @@ public class GalacticaCoreController : MonoBehaviour
 
     public void ApplyCollisionDamage(float damage, float slowPenalty, Vector3 sourceWorldPosition)
     {
-        if (invulnTimer > 0f) return;
+        if (invulnTimer > 0f || currentHullHealth <= 0f || raceFinished) return;
 
         invulnTimer = 0.7f;
         currentHullHealth -= damage;
@@ -364,7 +440,25 @@ public class GalacticaCoreController : MonoBehaviour
         RaceHud.PulseDamage();
 
         if (currentHullHealth <= 0f)
-            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            RaceHud.ShowRaceEnd(false);
+    }
+
+    public void ApplyCarKnockback(Vector3 sourceWorldPosition)
+    {
+        if (carCollisionCooldown > 0f || raceFinished || currentHullHealth <= 0f || RaceTrack.Instance == null)
+            return;
+
+        carCollisionCooldown = 0.55f;
+        int lane = RaceTrack.Instance.LaneFor(lateralOffset);
+        laneReturnOffset = RaceTrack.Instance.LaneCenter(lane);
+        laneReturnTimer = 1.25f;
+
+        float side = Vector3.Dot(sourceWorldPosition - transform.position, transform.right);
+        float knockDirection = Mathf.Abs(side) > 0.08f ? -Mathf.Sign(side) : -Mathf.Sign(lateralVelocity);
+        if (Mathf.Approximately(knockDirection, 0f))
+            knockDirection = Random.value < 0.5f ? -1f : 1f;
+        lateralVelocity = Mathf.Clamp(lateralVelocity + knockDirection * 12f, -22f, 22f);
+        RaceCamera.Shake(0.2f);
     }
 
     void StyleShip()

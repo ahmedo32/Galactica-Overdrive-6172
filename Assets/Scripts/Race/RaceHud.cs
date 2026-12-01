@@ -1,5 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 
 public class RaceHud : MonoBehaviour
 {
@@ -14,16 +18,47 @@ public class RaceHud : MonoBehaviour
     Text hintText;
     Text rankText;
     Text rankCountText;
+    Text overdriveText;
+    Text orbWarningText;
     Image hullFill;
+    Image overdriveFill;
     Image flash;
+    Image orbWarningPanel;
     RectTransform[] speedLines;
+    GameObject endOverlay;
+    Text endTitle;
+    Text endSubtitle;
+    Text retryLabel;
+    Button retryButton;
     float flashAlpha;
     float hintTimer = 7.5f;
+    bool retrying;
     const float HullWidth = 280f;
+    const float OverdriveWidth = 240f;
 
     public static void PulseDamage()
     {
         if (Instance != null) Instance.flashAlpha = 0.42f;
+    }
+
+    public static void ShowRaceEnd(bool completed)
+    {
+        if (Instance != null)
+            Instance.ShowEndOverlay(completed);
+    }
+
+    public static void SetOrbWarning(bool visible, int lane)
+    {
+        if (Instance == null || Instance.orbWarningPanel == null) return;
+
+        if (visible && RaceTrack.Instance != null)
+        {
+            string[] laneNames = { "LEFT", "CENTER", "RIGHT" };
+            int safeLane = Mathf.Clamp(lane, 0, laneNames.Length - 1);
+            Instance.orbWarningText.text = "ORB TARGETING " + laneNames[safeLane] + " LANE";
+        }
+
+        Instance.orbWarningPanel.gameObject.SetActive(visible);
     }
 
     void Awake()
@@ -40,6 +75,16 @@ public class RaceHud : MonoBehaviour
 
     void Update()
     {
+        if (endOverlay != null && endOverlay.activeSelf)
+        {
+            Keyboard keyboard = Keyboard.current;
+            Gamepad gamepad = Gamepad.current;
+            if ((keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame))
+                RetryRace();
+            return;
+        }
+
         if (ship == null) return;
 
         int kmh = Mathf.RoundToInt(ship.TravelSpeed * 7f);
@@ -59,11 +104,16 @@ public class RaceHud : MonoBehaviour
         float hull = ship.HullNormalized;
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth * hull, 12f);
         hullFill.color = Color.Lerp(new Color(1f, 0.28f, 0.38f), new Color(0.45f, 1f, 0.75f), hull);
+        overdriveFill.rectTransform.sizeDelta = new Vector2(OverdriveWidth * ship.OverdriveNormalized, 16f);
+        overdriveText.text = ship.BoostReady
+            ? "OVERDRIVE READY"
+            : "OVERDRIVE  " + Mathf.RoundToInt(ship.OverdriveNormalized * 100f) + "%";
+        overdriveFill.color = ship.BoostReady ? DemoMaterials.Amber : DemoMaterials.Cyan;
 
         if (ship.IsRaceFinished) calloutText.text = "FINISH!";
         else if (ship.IsBoosting) calloutText.text = "BOOST";
         else if (ship.IsDrafting) calloutText.text = "OVERDRIVE";
-        else if (!ship.BoostReady) calloutText.text = "BOOST CHARGING";
+        else if (!ship.BoostReady) calloutText.text = "OVERDRIVE CHARGING";
         else calloutText.text = "";
 
         calloutText.color = ship.IsBoosting ? DemoMaterials.Magenta : DemoMaterials.Cyan;
@@ -94,6 +144,35 @@ public class RaceHud : MonoBehaviour
             c.a = lineAlpha * 0.55f;
             image.color = c;
         }
+
+        if (orbWarningPanel.gameObject.activeSelf)
+        {
+            float warningPulse = 0.72f + Mathf.PingPong(Time.unscaledTime * 1.8f, 0.28f);
+            Color color = DemoMaterials.Magenta;
+            color.a = warningPulse;
+            orbWarningPanel.color = color;
+        }
+    }
+
+    void ShowEndOverlay(bool completed)
+    {
+        endTitle.text = completed ? "RACE COMPLETE" : "RACE OVER";
+        endSubtitle.text = completed ? "ALL LAPS COMPLETE" : "YOUR SHIP WAS DESTROYED";
+        retryLabel.text = completed ? "RACE AGAIN" : "TRY AGAIN";
+        endOverlay.SetActive(true);
+        Time.timeScale = 0f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(retryButton.gameObject);
+    }
+
+    void RetryRace()
+    {
+        if (retrying) return;
+        retrying = true;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     void Build(Font font)
@@ -103,6 +182,7 @@ public class RaceHud : MonoBehaviour
         Canvas canvas = canvasGo.AddComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 20;
+        canvasGo.AddComponent<GraphicRaycaster>();
         CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
@@ -158,11 +238,29 @@ public class RaceHud : MonoBehaviour
         hullFill.rectTransform.anchoredPosition = Vector2.zero;
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth, 12f);
 
+        overdriveText = MakeText(canvasGo.transform, font, "OVERDRIVE  0%", 17, TextAnchor.LowerLeft,
+            new Vector2(0f, 0f), new Vector2(48f, 116f), new Vector2(260f, 24f), DemoMaterials.Cyan);
+        overdriveText.fontStyle = FontStyle.Bold;
+        Image overdriveBg = MakeImage(canvasGo.transform, new Color(1f, 1f, 1f, 0.16f));
+        RectTransform overdriveBgRect = overdriveBg.rectTransform;
+        overdriveBgRect.anchorMin = new Vector2(0f, 0f);
+        overdriveBgRect.anchorMax = new Vector2(0f, 0f);
+        overdriveBgRect.pivot = new Vector2(0f, 0f);
+        overdriveBgRect.anchoredPosition = new Vector2(48f, 94f);
+        overdriveBgRect.sizeDelta = new Vector2(OverdriveWidth, 16f);
+
+        overdriveFill = MakeImage(overdriveBg.transform, DemoMaterials.Cyan);
+        overdriveFill.rectTransform.anchorMin = Vector2.zero;
+        overdriveFill.rectTransform.anchorMax = Vector2.zero;
+        overdriveFill.rectTransform.pivot = Vector2.zero;
+        overdriveFill.rectTransform.anchoredPosition = Vector2.zero;
+        overdriveFill.rectTransform.sizeDelta = new Vector2(0f, 16f);
+
         calloutText = MakeText(canvasGo.transform, font, "", 42, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(640f, 60f), DemoMaterials.Cyan);
 
         hintText = MakeText(canvasGo.transform, font,
-            "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK  FIRE     RIGHT CLICK  BOOST",
+            "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK  FIRE     SHIFT / RIGHT CLICK  OVERDRIVE",
             15, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1400f, 24f),
             new Color(1f, 1f, 1f, 0.75f));
 
@@ -187,6 +285,80 @@ public class RaceHud : MonoBehaviour
             rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
             rect.sizeDelta = new Vector2(2.5f, 120f);
             speedLines[i] = rect;
+        }
+
+        BuildOrbWarning(canvasGo.transform, font);
+        BuildEndOverlay(canvasGo.transform, font);
+    }
+
+    void BuildOrbWarning(Transform parent, Font font)
+    {
+        orbWarningPanel = MakeImage(parent, DemoMaterials.Magenta);
+        RectTransform panelRect = orbWarningPanel.rectTransform;
+        panelRect.anchorMin = new Vector2(0.5f, 1f);
+        panelRect.anchorMax = new Vector2(0.5f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(0f, -106f);
+        panelRect.sizeDelta = new Vector2(420f, 48f);
+        orbWarningText = MakeText(orbWarningPanel.transform, font, "ORB TARGETING CENTER LANE", 22,
+            TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero,
+            new Vector2(400f, 44f), Color.white);
+        orbWarningText.fontStyle = FontStyle.Bold;
+        orbWarningPanel.gameObject.SetActive(false);
+    }
+
+    void BuildEndOverlay(Transform parent, Font font)
+    {
+        endOverlay = new GameObject("RaceEndOverlay");
+        endOverlay.transform.SetParent(parent, false);
+        Image backdrop = endOverlay.AddComponent<Image>();
+        backdrop.color = new Color(0.015f, 0.02f, 0.06f, 0.86f);
+        RectTransform backdropRect = backdrop.rectTransform;
+        backdropRect.anchorMin = Vector2.zero;
+        backdropRect.anchorMax = Vector2.one;
+        backdropRect.offsetMin = Vector2.zero;
+        backdropRect.offsetMax = Vector2.zero;
+
+        Image panel = MakeImage(endOverlay.transform, new Color(0.035f, 0.055f, 0.12f, 0.98f));
+        RectTransform panelRect = panel.rectTransform;
+        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.sizeDelta = new Vector2(680f, 340f);
+
+        endTitle = MakeText(panel.transform, font, "RACE OVER", 48, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(600f, 72f), DemoMaterials.Cyan);
+        endTitle.fontStyle = FontStyle.Bold;
+        endSubtitle = MakeText(panel.transform, font, "", 22, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -132f), new Vector2(600f, 36f), Color.white);
+
+        GameObject buttonObject = new GameObject("RetryButton");
+        buttonObject.transform.SetParent(panel.transform, false);
+        Image buttonImage = buttonObject.AddComponent<Image>();
+        buttonImage.color = DemoMaterials.Magenta;
+        retryButton = buttonObject.AddComponent<Button>();
+        retryButton.targetGraphic = buttonImage;
+        retryButton.onClick.AddListener(RetryRace);
+        retryButton.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = new Vector2(0.5f, 0f);
+        buttonRect.anchorMax = new Vector2(0.5f, 0f);
+        buttonRect.pivot = new Vector2(0.5f, 0f);
+        buttonRect.anchoredPosition = new Vector2(0f, 48f);
+        buttonRect.sizeDelta = new Vector2(300f, 68f);
+
+        retryLabel = MakeText(buttonObject.transform, font, "TRY AGAIN", 25, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 60f), Color.white);
+        retryLabel.fontStyle = FontStyle.Bold;
+        endOverlay.SetActive(false);
+
+        if (EventSystem.current == null)
+        {
+            GameObject eventSystem = new GameObject("EventSystem");
+            eventSystem.AddComponent<EventSystem>();
+            eventSystem.AddComponent<InputSystemUIInputModule>();
         }
     }
 

@@ -7,26 +7,31 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     [Header("Rival Stats")]
     [SerializeField] private float speed = 22f;
-    [SerializeField] private float health = 50f;
     [SerializeField] private float laneChangeSpeed = 3.5f;
+    [SerializeField] private float shotSlowMultiplier = 0.45f;
+    [SerializeField] private float shotSlowDuration = 2.5f;
     float targetLaneX;
     float laneX;
     float distanceAlongTrack;
     float nextLaneChangeTime;
     float paceBias;
-    float dieTimer;
-    bool dying;
+    float shotSlowTimer;
+    float flashTimer;
+    float collisionCooldown;
+    float knockbackVelocity;
+    float returnLaneTimer;
+    float returnLaneX;
     bool positionInitialized;
     Color bodyColor;
     Renderer carRenderer;
     GalacticaCoreController player;
 
-    public bool IsAlive => !dying;
+    public bool IsAlive => true;
     public float Distance => distanceAlongTrack;
 
     void Awake()
     {
-        transform.localScale = new Vector3(2.4f, 1.05f, 3.8f);
+        transform.localScale = new Vector3(1.5f, 0.8f, 2.5f);
         carRenderer = GetComponent<Renderer>();
         if (carRenderer == null) carRenderer = GetComponentInChildren<Renderer>();
         paceBias = Random.Range(0.94f, 1.05f);
@@ -70,13 +75,12 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void Update()
     {
-        if (dying)
-        {
-            dieTimer -= Time.deltaTime;
-            transform.Rotate(0f, 280f * Time.deltaTime, 140f * Time.deltaTime, Space.World);
-            if (dieTimer <= 0f) Destroy(gameObject);
-            return;
-        }
+        shotSlowTimer = Mathf.Max(0f, shotSlowTimer - Time.deltaTime);
+        flashTimer = Mathf.Max(0f, flashTimer - Time.deltaTime);
+        collisionCooldown = Mathf.Max(0f, collisionCooldown - Time.deltaTime);
+        returnLaneTimer = Mathf.Max(0f, returnLaneTimer - Time.deltaTime);
+        if (flashTimer <= 0f && carRenderer != null && carRenderer.material.color != bodyColor)
+            Paint(bodyColor);
 
         if (RaceTrack.Instance == null)
         {
@@ -90,7 +94,13 @@ public class RivalCar : MonoBehaviour, IDamageable
             distanceAlongTrack + speed * Time.deltaTime,
             RaceTrack.Instance.FinishDistance);
         float z = distanceAlongTrack;
+        if (returnLaneTimer > 0f)
+            targetLaneX = returnLaneX;
+        laneX += knockbackVelocity * Time.deltaTime;
+        knockbackVelocity = Mathf.MoveTowards(knockbackVelocity, 0f, 22f * Time.deltaTime);
         laneX = Mathf.MoveTowards(laneX, targetLaneX, laneChangeSpeed * Time.deltaTime);
+        float laneLimit = RaceTrack.Instance.HalfWidth - transform.localScale.x * 0.5f;
+        laneX = Mathf.Clamp(laneX, -laneLimit, laneLimit);
         transform.position = RaceTrack.Instance.PositionOnRoad(z, laneX, 0.5f);
 
         float heading = RaceTrack.Instance.HeadingDegrees(z);
@@ -110,6 +120,8 @@ public class RivalCar : MonoBehaviour, IDamageable
         float desired = player.CruiseSpeed * paceBias;
         if (gap > 20f) desired = player.CruiseSpeed * 0.92f;
         else if (gap < -8f) desired = player.CruiseSpeed * 1.08f;
+        if (shotSlowTimer > 0f)
+            desired *= shotSlowMultiplier;
         speed = Mathf.MoveTowards(speed, desired, 10f * Time.deltaTime);
     }
 
@@ -118,7 +130,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         if (RaceTrack.Instance != null)
         {
             int lane = Random.Range(0, RaceTrack.Instance.LaneCount);
-            float laneJitter = RaceTrack.Instance.LaneWidth * 0.18f;
+            float laneJitter = RaceTrack.Instance.LaneWidth * 0.05f;
             targetLaneX = RaceTrack.Instance.LaneCenter(lane) + Random.Range(-laneJitter, laneJitter);
         }
         else
@@ -129,25 +141,9 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount)
     {
-        if (dying) return;
-
-        health -= amount;
+        shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration);
+        flashTimer = 0.12f;
         Paint(Color.white);
-        CancelInvoke(nameof(RestoreColor));
-        Invoke(nameof(RestoreColor), 0.08f);
-
-        if (health <= 0f)
-        {
-            dying = true;
-            dieTimer = 0.65f;
-            Collider col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
-        }
-    }
-
-    void RestoreColor()
-    {
-        Paint(bodyColor);
     }
 
     void EnsureBody()
@@ -191,10 +187,23 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void OnTriggerEnter(Collider other)
     {
-        if (dying) return;
-
         GalacticaCoreController driver = other.GetComponentInParent<GalacticaCoreController>();
-        if (driver != null)
-            driver.ApplyCollisionDamage(15f, 0.72f, transform.position);
+        if (driver == null || collisionCooldown > 0f || RaceTrack.Instance == null)
+            return;
+
+        collisionCooldown = 0.55f;
+        driver.ApplyCarKnockback(transform.position);
+
+        int lane = RaceTrack.Instance.LaneFor(laneX);
+        returnLaneX = RaceTrack.Instance.LaneCenter(lane);
+        returnLaneTimer = 1.25f;
+        targetLaneX = returnLaneX;
+        nextLaneChangeTime = Time.time + returnLaneTimer;
+
+        float side = driver.LateralOffset - laneX;
+        float knockDirection = Mathf.Abs(side) > 0.08f ? -Mathf.Sign(side) : -Mathf.Sign(knockbackVelocity);
+        if (Mathf.Approximately(knockDirection, 0f))
+            knockDirection = Random.value < 0.5f ? -1f : 1f;
+        knockbackVelocity = knockDirection * 8f;
     }
 }

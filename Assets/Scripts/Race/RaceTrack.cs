@@ -126,9 +126,21 @@ public class RaceTrack : MonoBehaviour
 
     public float CenterX(float z)
     {
-        float intro = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(36f, 90f, z));
-        float wave = Mathf.Sin(z * 0.0175f) * 24f + Mathf.Sin(z * 0.046f + 1.2f) * 8f;
+        float raceDistance = Mathf.Max(0f, z - raceStartDistance);
+        int lap = Mathf.FloorToInt(raceDistance / LapLength);
+        float lapBlend = Mathf.SmoothStep(0f, 1f, Mathf.Repeat(raceDistance, LapLength) / 40f);
+        float wave = Mathf.Lerp(CenterWave(z, lap), CenterWave(z, lap + 1), lapBlend);
+        float intro = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(raceStartDistance + 36f, raceStartDistance + 90f, z));
         return wave * intro;
+    }
+
+    static float CenterWave(float z, int lap)
+    {
+        float phase = lap * 1.37f;
+        float broadScale = Mathf.Lerp(0.82f, 1.18f, Hash01(lap + 31));
+        float detailScale = Mathf.Lerp(0.7f, 1.3f, Hash01(lap + 79));
+        return Mathf.Sin(z * 0.0175f + phase) * 24f * broadScale
+            + Mathf.Sin(z * 0.046f + 1.2f - phase * 0.6f) * 8f * detailScale;
     }
 
     public float HeadingDegrees(float z)
@@ -422,7 +434,9 @@ public class RaceTrack : MonoBehaviour
 
     void SpawnRival(float z)
     {
-        float lateral = Random.Range(-RoadHalf + 1.5f, RoadHalf - 1.5f);
+        int lane = Random.Range(0, LaneCount);
+        float laneJitter = LaneWidth * 0.05f;
+        float lateral = LaneCenter(lane) + Random.Range(-laneJitter, laneJitter);
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = "Rival";
         go.transform.localScale = new Vector3(1.5f, 0.8f, 2.5f);
@@ -470,7 +484,6 @@ public class RaceTrack : MonoBehaviour
         tex.filterMode = FilterMode.Point;
         Color dark = new Color(0.07f, 0.065f, 0.1f);
         Color light = new Color(0.13f, 0.12f, 0.18f);
-        Color dash = new Color(0.92f, 0.95f, 1f);
         Color lane = new Color(0.55f, 0.78f, 0.9f);
 
         for (int y = 0; y < h; y++)
@@ -479,10 +492,8 @@ public class RaceTrack : MonoBehaviour
             for (int x = 0; x < w; x++)
             {
                 Color c = Color.Lerp(dark, light, Hash01(x * 13 + y * 47));
-                bool center = x >= 31 && x <= 32;
-                bool laneLine = x == 16 || x == 17 || x == 46 || x == 47;
-                if (center && dashOn) c = dash;
-                else if (laneLine && dashOn) c = lane;
+                bool laneLine = x == 21 || x == 22 || x == 42 || x == 43;
+                if (laneLine && dashOn) c = lane;
                 tex.SetPixel(x, y, c);
             }
         }
