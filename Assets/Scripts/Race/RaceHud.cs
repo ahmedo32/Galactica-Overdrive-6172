@@ -4,12 +4,14 @@ using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
+using System.Collections.Generic;
 
 public class RaceHud : MonoBehaviour
 {
     public static RaceHud Instance { get; private set; }
 
     GalacticaCoreController ship;
+    Font uiFont;
     Text speedText;
     Text unitText;
     Text distanceText;
@@ -18,10 +20,10 @@ public class RaceHud : MonoBehaviour
     Text hintText;
     Text rankText;
     Text rankCountText;
-    Text overdriveText;
     Text orbWarningText;
     Image hullFill;
     Image overdriveFill;
+    Text overdriveLevelText;
     Image flash;
     Image orbWarningPanel;
     RectTransform[] speedLines;
@@ -30,11 +32,14 @@ public class RaceHud : MonoBehaviour
     Text endSubtitle;
     Text retryLabel;
     Button retryButton;
+    RectTransform standingsContainer;
+    readonly List<GameObject> standingRows = new List<GameObject>();
     float flashAlpha;
     float hintTimer = 7.5f;
+    float overdriveMessageTimer;
     bool retrying;
     const float HullWidth = 280f;
-    const float OverdriveWidth = 240f;
+    const float OverdriveMessageDuration = 1.5f;
 
     public static void PulseDamage()
     {
@@ -61,6 +66,15 @@ public class RaceHud : MonoBehaviour
         Instance.orbWarningPanel.gameObject.SetActive(visible);
     }
 
+    public static void ShowOverdriveCharging()
+    {
+        if (Instance == null) return;
+
+        Instance.overdriveMessageTimer = OverdriveMessageDuration;
+        Instance.calloutText.text = "OVERDRIVE CHARGING";
+        Instance.calloutText.color = DemoMaterials.Cyan;
+    }
+
     void Awake()
     {
         Instance = this;
@@ -69,8 +83,8 @@ public class RaceHud : MonoBehaviour
     void Start()
     {
         ship = FindAnyObjectByType<GalacticaCoreController>();
-        Font font = LoadFont();
-        Build(font);
+        uiFont = LoadFont();
+        Build(uiFont);
     }
 
     void Update()
@@ -104,21 +118,25 @@ public class RaceHud : MonoBehaviour
         float hull = ship.HullNormalized;
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth * hull, 12f);
         hullFill.color = Color.Lerp(new Color(1f, 0.28f, 0.38f), new Color(0.45f, 1f, 0.75f), hull);
-        overdriveFill.rectTransform.sizeDelta = new Vector2(OverdriveWidth * ship.OverdriveNormalized, 16f);
-        overdriveText.text = ship.BoostReady
-            ? "OVERDRIVE READY"
-            : "OVERDRIVE  " + Mathf.RoundToInt(ship.OverdriveNormalized * 100f) + "%";
-        overdriveFill.color = ship.BoostReady ? DemoMaterials.Amber : DemoMaterials.Cyan;
 
-        if (ship.IsRaceFinished) calloutText.text = "FINISH!";
-        else if (ship.IsBoosting) calloutText.text = "BOOST";
-        else if (ship.IsDrafting) calloutText.text = "OVERDRIVE";
-        else if (!ship.BoostReady) calloutText.text = "OVERDRIVE CHARGING";
-        else calloutText.text = "";
+        float overdrive = ship.OverdriveNormalized;
+        overdriveFill.rectTransform.sizeDelta = new Vector2(HullWidth * overdrive, 12f);
+        overdriveFill.color = ship.IsBoosting || ship.BoostReady ? DemoMaterials.Magenta : DemoMaterials.Cyan;
+        overdriveLevelText.text = "OVERDRIVE  " + Mathf.RoundToInt(overdrive * 100f) + "%";
+
+        if (ship.IsBoosting)
+        {
+            calloutText.text = "OVERDRIVE";
+            overdriveMessageTimer = 0f;
+        }
+        else if (overdriveMessageTimer > 0f)
+            overdriveMessageTimer = Mathf.Max(0f, overdriveMessageTimer - Time.unscaledDeltaTime);
+        else
+            calloutText.text = "";
 
         calloutText.color = ship.IsBoosting ? DemoMaterials.Magenta : DemoMaterials.Cyan;
         float pulse = 1f + Mathf.Sin(Time.unscaledTime * 16f) * 0.05f;
-        calloutText.rectTransform.localScale = (ship.IsDrafting || ship.IsBoosting) ? Vector3.one * pulse : Vector3.one;
+        calloutText.rectTransform.localScale = ship.IsBoosting ? Vector3.one * pulse : Vector3.one;
 
         if (RaceTrack.Instance != null)
             stageText.text = "LAP " + RaceTrack.Instance.LapNumber(ship.Distance).ToString("00")
@@ -156,9 +174,28 @@ public class RaceHud : MonoBehaviour
 
     void ShowEndOverlay(bool completed)
     {
-        endTitle.text = completed ? "RACE COMPLETE" : "RACE OVER";
-        endSubtitle.text = completed ? "ALL LAPS COMPLETE" : "YOUR SHIP WAS DESTROYED";
+        List<RaceTrack.RacerStanding> standings = RaceTrack.Instance != null
+            ? RaceTrack.Instance.GetRaceStandings()
+            : new List<RaceTrack.RacerStanding>();
+        int playerPlace = 1;
+        for (int i = 0; i < standings.Count; i++)
+        {
+            if (standings[i].IsPlayer)
+            {
+                playerPlace = i + 1;
+                break;
+            }
+        }
+
+        endTitle.text = completed
+            ? playerPlace == 1 ? "YOU WON!" : "YOU LOST"
+            : "RACE OVER";
+        endTitle.color = completed && playerPlace == 1 ? DemoMaterials.Cyan : DemoMaterials.Magenta;
+        endSubtitle.text = completed
+            ? "FINISHED " + Ordinal(playerPlace) + " OF " + standings.Count
+            : "WERE IN " + Ordinal(playerPlace) + " OF " + standings.Count + " WHEN DESTROYED";
         retryLabel.text = completed ? "RACE AGAIN" : "TRY AGAIN";
+        BuildStandings(standings);
         endOverlay.SetActive(true);
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
@@ -188,7 +225,7 @@ public class RaceHud : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E", 26, TextAnchor.UpperCenter,
+        CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E   6172", 26, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 36f), DemoMaterials.Cyan, out _);
 
         stageText = MakeText(canvasGo.transform, font, "STAGE 01    NEON CAUSEWAY", 22, TextAnchor.UpperCenter,
@@ -238,23 +275,22 @@ public class RaceHud : MonoBehaviour
         hullFill.rectTransform.anchoredPosition = Vector2.zero;
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth, 12f);
 
-        overdriveText = MakeText(canvasGo.transform, font, "OVERDRIVE  0%", 17, TextAnchor.LowerLeft,
-            new Vector2(0f, 0f), new Vector2(48f, 116f), new Vector2(260f, 24f), DemoMaterials.Cyan);
-        overdriveText.fontStyle = FontStyle.Bold;
-        Image overdriveBg = MakeImage(canvasGo.transform, new Color(1f, 1f, 1f, 0.16f));
+        overdriveLevelText = MakeText(canvasGo.transform, font, "OVERDRIVE  0%", 16, TextAnchor.LowerLeft,
+            new Vector2(0f, 0f), new Vector2(48f, 122f), new Vector2(220f, 22f), DemoMaterials.Cyan);
+        Image overdriveBg = MakeImage(canvasGo.transform, new Color(1f, 1f, 1f, 0.12f));
         RectTransform overdriveBgRect = overdriveBg.rectTransform;
         overdriveBgRect.anchorMin = new Vector2(0f, 0f);
         overdriveBgRect.anchorMax = new Vector2(0f, 0f);
         overdriveBgRect.pivot = new Vector2(0f, 0f);
-        overdriveBgRect.anchoredPosition = new Vector2(48f, 94f);
-        overdriveBgRect.sizeDelta = new Vector2(OverdriveWidth, 16f);
+        overdriveBgRect.anchoredPosition = new Vector2(48f, 98f);
+        overdriveBgRect.sizeDelta = new Vector2(HullWidth, 12f);
 
         overdriveFill = MakeImage(overdriveBg.transform, DemoMaterials.Cyan);
-        overdriveFill.rectTransform.anchorMin = Vector2.zero;
-        overdriveFill.rectTransform.anchorMax = Vector2.zero;
-        overdriveFill.rectTransform.pivot = Vector2.zero;
+        overdriveFill.rectTransform.anchorMin = new Vector2(0f, 0f);
+        overdriveFill.rectTransform.anchorMax = new Vector2(0f, 0f);
+        overdriveFill.rectTransform.pivot = new Vector2(0f, 0f);
         overdriveFill.rectTransform.anchoredPosition = Vector2.zero;
-        overdriveFill.rectTransform.sizeDelta = new Vector2(0f, 16f);
+        overdriveFill.rectTransform.sizeDelta = new Vector2(0f, 12f);
 
         calloutText = MakeText(canvasGo.transform, font, "", 42, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(640f, 60f), DemoMaterials.Cyan);
@@ -325,13 +361,30 @@ public class RaceHud : MonoBehaviour
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(680f, 340f);
+        panelRect.sizeDelta = new Vector2(820f, 560f);
 
         endTitle = MakeText(panel.transform, font, "RACE OVER", 48, TextAnchor.MiddleCenter,
-            new Vector2(0.5f, 1f), new Vector2(0f, -72f), new Vector2(600f, 72f), DemoMaterials.Cyan);
+            new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(740f, 68f), DemoMaterials.Cyan);
         endTitle.fontStyle = FontStyle.Bold;
         endSubtitle = MakeText(panel.transform, font, "", 22, TextAnchor.MiddleCenter,
-            new Vector2(0.5f, 1f), new Vector2(0f, -132f), new Vector2(600f, 36f), Color.white);
+            new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(740f, 38f), Color.white);
+
+        MakeText(panel.transform, font, "FINAL STANDINGS", 20, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -158f), new Vector2(700f, 32f), DemoMaterials.Amber);
+        MakeText(panel.transform, font, "POS", 15, TextAnchor.MiddleLeft,
+            new Vector2(0.5f, 1f), new Vector2(-335f, -184f), new Vector2(60f, 24f), Color.white);
+        MakeText(panel.transform, font, "RACER", 15, TextAnchor.MiddleLeft,
+            new Vector2(0.5f, 1f), new Vector2(-255f, -184f), new Vector2(380f, 24f), Color.white);
+        MakeText(panel.transform, font, "DISTANCE", 15, TextAnchor.MiddleRight,
+            new Vector2(0.5f, 1f), new Vector2(335f, -184f), new Vector2(180f, 24f), Color.white);
+        GameObject standingsObject = new GameObject("Standings", typeof(RectTransform));
+        standingsContainer = standingsObject.GetComponent<RectTransform>();
+        standingsContainer.SetParent(panel.transform, false);
+        standingsContainer.anchorMin = new Vector2(0.5f, 1f);
+        standingsContainer.anchorMax = new Vector2(0.5f, 1f);
+        standingsContainer.pivot = new Vector2(0.5f, 1f);
+        standingsContainer.anchoredPosition = new Vector2(0f, -210f);
+        standingsContainer.sizeDelta = new Vector2(720f, 220f);
 
         GameObject buttonObject = new GameObject("RetryButton");
         buttonObject.transform.SetParent(panel.transform, false);
@@ -346,7 +399,7 @@ public class RaceHud : MonoBehaviour
         buttonRect.anchorMin = new Vector2(0.5f, 0f);
         buttonRect.anchorMax = new Vector2(0.5f, 0f);
         buttonRect.pivot = new Vector2(0.5f, 0f);
-        buttonRect.anchoredPosition = new Vector2(0f, 48f);
+        buttonRect.anchoredPosition = new Vector2(0f, 24f);
         buttonRect.sizeDelta = new Vector2(300f, 68f);
 
         retryLabel = MakeText(buttonObject.transform, font, "TRY AGAIN", 25, TextAnchor.MiddleCenter,
@@ -359,6 +412,43 @@ public class RaceHud : MonoBehaviour
             GameObject eventSystem = new GameObject("EventSystem");
             eventSystem.AddComponent<EventSystem>();
             eventSystem.AddComponent<InputSystemUIInputModule>();
+        }
+    }
+
+    void BuildStandings(List<RaceTrack.RacerStanding> standings)
+    {
+        for (int i = 0; i < standingRows.Count; i++)
+            Destroy(standingRows[i]);
+        standingRows.Clear();
+
+        for (int i = 0; i < standings.Count; i++)
+        {
+            RaceTrack.RacerStanding standing = standings[i];
+            GameObject row = new GameObject("StandingRow", typeof(RectTransform), typeof(Image));
+            row.transform.SetParent(standingsContainer, false);
+            standingRows.Add(row);
+
+            RectTransform rowRect = row.GetComponent<RectTransform>();
+            rowRect.anchorMin = new Vector2(0f, 1f);
+            rowRect.anchorMax = new Vector2(1f, 1f);
+            rowRect.pivot = new Vector2(0.5f, 1f);
+            rowRect.anchoredPosition = new Vector2(0f, -i * 40f);
+            rowRect.sizeDelta = new Vector2(0f, 34f);
+
+            Image rowBackground = row.GetComponent<Image>();
+            rowBackground.color = standing.IsPlayer
+                ? new Color(0.15f, 0.38f, 0.52f, 0.9f)
+                : new Color(1f, 1f, 1f, i % 2 == 0 ? 0.08f : 0.03f);
+            rowBackground.raycastTarget = false;
+
+            Color textColor = standing.IsPlayer ? DemoMaterials.Cyan : Color.white;
+            MakeText(row.transform, uiFont, (i + 1).ToString("00"), 20, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(60f, 32f), textColor);
+            MakeText(row.transform, uiFont, standing.Name, 20, TextAnchor.MiddleLeft,
+                new Vector2(0f, 0.5f), new Vector2(92f, 0f), new Vector2(380f, 32f), textColor);
+            MakeText(row.transform, uiFont, Mathf.FloorToInt(standing.Distance).ToString("N0") + " M",
+                20, TextAnchor.MiddleRight, new Vector2(1f, 0.5f), new Vector2(-18f, 0f),
+                new Vector2(180f, 32f), textColor);
         }
     }
 

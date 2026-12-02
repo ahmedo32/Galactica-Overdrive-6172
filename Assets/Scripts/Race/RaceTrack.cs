@@ -7,6 +7,20 @@ using UnityEngine.Rendering;
 [DefaultExecutionOrder(-20)]
 public class RaceTrack : MonoBehaviour
 {
+    public struct RacerStanding
+    {
+        public string Name;
+        public float Distance;
+        public bool IsPlayer;
+
+        public RacerStanding(string name, float distance, bool isPlayer)
+        {
+            Name = name;
+            Distance = distance;
+            IsPlayer = isPlayer;
+        }
+    }
+
     public static RaceTrack Instance { get; private set; }
 
     const float RoadHalf = 10f;
@@ -66,10 +80,33 @@ public class RaceTrack : MonoBehaviour
         for (int i = 0; i < RivalCar.Active.Count; i++)
         {
             RivalCar rival = RivalCar.Active[i];
-            if (rival != null && rival.IsAlive && rival.Distance > playerDistance)
+            if (rival != null && rival.IsAlive && rival.Distance >= playerDistance)
                 rank++;
         }
         return rank;
+    }
+
+    public List<RacerStanding> GetRaceStandings()
+    {
+        List<RacerStanding> standings = new List<RacerStanding>();
+        if (driver != null)
+            standings.Add(new RacerStanding("PLAYER", driver.Distance, true));
+
+        for (int i = 0; i < RivalCar.Active.Count; i++)
+        {
+            RivalCar rival = RivalCar.Active[i];
+            if (rival != null && rival.IsAlive)
+                standings.Add(new RacerStanding(rival.RacerName, rival.Distance, false));
+        }
+
+        standings.Sort((left, right) =>
+        {
+            int distanceOrder = right.Distance.CompareTo(left.Distance);
+            if (distanceOrder != 0) return distanceOrder;
+            if (left.IsPlayer != right.IsPlayer) return left.IsPlayer ? 1 : -1;
+            return string.CompareOrdinal(left.Name, right.Name);
+        });
+        return standings;
     }
 
     void Awake()

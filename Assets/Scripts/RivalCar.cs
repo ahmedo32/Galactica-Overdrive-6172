@@ -25,9 +25,11 @@ public class RivalCar : MonoBehaviour, IDamageable
     Color bodyColor;
     Renderer carRenderer;
     GalacticaCoreController player;
+    string racerName;
 
     public bool IsAlive => true;
     public float Distance => distanceAlongTrack;
+    public string RacerName => racerName;
 
     void Awake()
     {
@@ -53,6 +55,8 @@ public class RivalCar : MonoBehaviour, IDamageable
     void Start()
     {
         player = FindAnyObjectByType<GalacticaCoreController>();
+        if (string.IsNullOrEmpty(racerName))
+            racerName = "RIVAL " + Mathf.Max(1, Active.IndexOf(this) + 1).ToString("00");
         if (!positionInitialized && RaceTrack.Instance != null)
         {
             laneX = RaceTrack.Instance.LateralOf(transform.position);
@@ -71,6 +75,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         laneX = lateral;
         targetLaneX = lateral;
         positionInitialized = true;
+        racerName = "RIVAL " + Mathf.Max(1, Active.IndexOf(this) + 1).ToString("00");
     }
 
     void Update()

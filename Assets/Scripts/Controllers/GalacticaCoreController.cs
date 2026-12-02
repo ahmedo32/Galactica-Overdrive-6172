@@ -228,11 +228,15 @@ public class GalacticaCoreController : MonoBehaviour
         if (kb != null && kb.leftShiftKey.wasPressedThisFrame) boostPressed = true;
         if (pad != null && pad.buttonSouth.wasPressedThisFrame) boostPressed = true;
 
-        if (boostPressed && boostCooldown <= 0f && overdriveCharge >= OverdriveActivationCost)
+        if (boostPressed && BoostReady)
         {
             overdriveCharge -= OverdriveActivationCost;
             boostTimer = BoostDuration;
             boostCooldown = BoostCooldownTime;
+        }
+        else if (boostPressed)
+        {
+            RaceHud.ShowOverdriveCharging();
         }
 
         float extra = boostTimer > 0f ? 14f : 0f;
