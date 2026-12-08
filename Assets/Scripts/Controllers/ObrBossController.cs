@@ -34,6 +34,9 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private Color activeColor = new Color(1f, 0.2f, 0.8f); // Neon magenta
     private Color stunnedColor = Color.gray;
 
+    public float HealthNormalized => maxHealth <= 0f ? 0f : Mathf.Clamp01(currentHealth / maxHealth);
+    public bool IsStunned => currentState == OrbState.Stunned;
+
     private void Awake()
     {
         currentHealth = maxHealth;
@@ -63,6 +66,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
 
     private void Update()
     {
+        if (Time.timeScale <= 0f || !RaceHud.RaceStarted) return;
         if (playerTransform == null) return;
 
         // Stay a fixed distance up the freeway and sway across its lanes.

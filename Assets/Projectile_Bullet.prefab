@@ -126,5 +126,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CannonProjectile
   speed: 120
-  damage: 25
+  damage: 18
   lifeTime: 3

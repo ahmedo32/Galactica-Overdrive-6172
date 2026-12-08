@@ -9,8 +9,10 @@ using System.Collections.Generic;
 public class RaceHud : MonoBehaviour
 {
     public static RaceHud Instance { get; private set; }
+    public static bool RaceStarted { get; private set; }
 
     GalacticaCoreController ship;
+    OrbBossController orbBoss;
     Font uiFont;
     Text speedText;
     Text unitText;
@@ -24,6 +26,12 @@ public class RaceHud : MonoBehaviour
     Image hullFill;
     Image overdriveFill;
     Text overdriveLevelText;
+    Text weaponModeText;
+    GameObject powerCooldownPanel;
+    Image powerCooldownFill;
+    Image orbHealthFill;
+    Text orbBossStatusText;
+    GameObject orbBossPanel;
     Image flash;
     Image orbWarningPanel;
     RectTransform[] speedLines;
@@ -32,11 +40,15 @@ public class RaceHud : MonoBehaviour
     Text endSubtitle;
     Text retryLabel;
     Button retryButton;
+    GameObject pauseOverlay;
+    Text countdownText;
     RectTransform standingsContainer;
     readonly List<GameObject> standingRows = new List<GameObject>();
     float flashAlpha;
     float hintTimer = 7.5f;
     float overdriveMessageTimer;
+    float countdownRemaining = 3f;
+    float goMessageTimer;
     bool retrying;
     const float HullWidth = 280f;
     const float OverdriveMessageDuration = 1.5f;
@@ -78,20 +90,34 @@ public class RaceHud : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        RaceStarted = false;
     }
 
     void Start()
     {
+        Time.timeScale = 1f;
         ship = FindAnyObjectByType<GalacticaCoreController>();
+        orbBoss = FindAnyObjectByType<OrbBossController>();
         uiFont = LoadFont();
         Build(uiFont);
     }
 
     void Update()
     {
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame
+            && (endOverlay == null || !endOverlay.activeSelf))
+        {
+            if (pauseOverlay.activeSelf)
+                ResumeGame();
+            else
+                PauseGame();
+        }
+
+        if (pauseOverlay != null && pauseOverlay.activeSelf) return;
+
         if (endOverlay != null && endOverlay.activeSelf)
         {
-            Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
             if ((keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame))
@@ -99,7 +125,10 @@ public class RaceHud : MonoBehaviour
             return;
         }
 
+        UpdateRaceCountdown();
         if (ship == null) return;
+        if (orbBoss == null)
+            orbBoss = FindAnyObjectByType<OrbBossController>();
 
         int kmh = Mathf.RoundToInt(ship.TravelSpeed * 7f);
         speedText.text = kmh.ToString();
@@ -124,6 +153,27 @@ public class RaceHud : MonoBehaviour
         overdriveFill.color = ship.IsBoosting || ship.BoostReady ? DemoMaterials.Magenta : DemoMaterials.Cyan;
         overdriveLevelText.text = "OVERDRIVE  " + Mathf.RoundToInt(overdrive * 100f) + "%";
 
+        bool powerShotMode = ship.IsPowerShotMode;
+        float powerCooldown = ship.PowerShotCooldownNormalized;
+        weaponModeText.text = powerShotMode
+            ? powerCooldown > 0f ? "[POWER] RECHARGING" : "[POWER] READY"
+            : "[RAPID]";
+        weaponModeText.color = powerShotMode ? DemoMaterials.Magenta : DemoMaterials.Cyan;
+        powerCooldownPanel.SetActive(powerShotMode);
+        powerCooldownFill.rectTransform.sizeDelta = new Vector2(220f * (1f - powerCooldown), 10f);
+        powerCooldownFill.color = powerCooldown > 0f ? DemoMaterials.Amber : DemoMaterials.Magenta;
+
+        if (orbBossPanel.activeSelf != (orbBoss != null))
+            orbBossPanel.SetActive(orbBoss != null);
+        if (orbBoss != null)
+        {
+            float orbHealth = orbBoss.HealthNormalized;
+            orbHealthFill.rectTransform.sizeDelta = new Vector2(460f * orbHealth, 12f);
+            orbHealthFill.color = orbBoss.IsStunned ? Color.gray : DemoMaterials.Magenta;
+            orbBossStatusText.text = orbBoss.IsStunned ? "ORB  -  STUNNED" : "ORB";
+            orbBossStatusText.color = orbBoss.IsStunned ? DemoMaterials.Amber : Color.white;
+        }
+
         if (ship.IsBoosting)
         {
             calloutText.text = "OVERDRIVE";
@@ -139,7 +189,7 @@ public class RaceHud : MonoBehaviour
         calloutText.rectTransform.localScale = ship.IsBoosting ? Vector3.one * pulse : Vector3.one;
 
         if (RaceTrack.Instance != null)
-            stageText.text = "LAP " + RaceTrack.Instance.LapNumber(ship.Distance).ToString("00")
+            stageText.text = RaceTrack.Instance.LapNumber(ship.Distance).ToString("00")
                 + " / " + RaceTrack.Instance.TotalLapCount.ToString("00");
 
         hintTimer -= Time.deltaTime;
@@ -212,6 +262,52 @@ public class RaceHud : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    void PauseGame()
+    {
+        pauseOverlay.SetActive(true);
+        pauseOverlay.transform.SetAsLastSibling();
+        Time.timeScale = 0f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(pauseOverlay.GetComponentInChildren<Button>().gameObject);
+    }
+
+    void ResumeGame()
+    {
+        pauseOverlay.SetActive(false);
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Confined;
+        Cursor.visible = false;
+        if (EventSystem.current != null)
+            EventSystem.current.SetSelectedGameObject(null);
+    }
+
+    void UpdateRaceCountdown()
+    {
+        if (RaceStarted)
+        {
+            if (goMessageTimer > 0f)
+            {
+                goMessageTimer -= Time.deltaTime;
+                if (goMessageTimer <= 0f)
+                    countdownText.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        countdownRemaining -= Time.deltaTime;
+        if (countdownRemaining > 0f)
+        {
+            countdownText.text = Mathf.CeilToInt(countdownRemaining).ToString();
+            return;
+        }
+
+        RaceStarted = true;
+        countdownText.text = "GO!";
+        goMessageTimer = 0.75f;
+    }
+
     void Build(Font font)
     {
         GameObject canvasGo = new GameObject("RaceOverlay");
@@ -228,25 +324,27 @@ public class RaceHud : MonoBehaviour
         CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E   6172", 26, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 36f), DemoMaterials.Cyan, out _);
 
-        stageText = MakeText(canvasGo.transform, font, "STAGE 01    NEON CAUSEWAY", 22, TextAnchor.UpperCenter,
-            new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(700f, 34f), new Color(1f, 0.8f, 0.9f, 1f));
-        stageText.fontStyle = FontStyle.Bold;
-
         Image rankPanel = MakeImage(canvasGo.transform, new Color(0.02f, 0.04f, 0.1f, 0.86f));
         RectTransform rankPanelRect = rankPanel.rectTransform;
-        rankPanelRect.anchorMin = Vector2.one;
-        rankPanelRect.anchorMax = Vector2.one;
-        rankPanelRect.pivot = Vector2.one;
-        rankPanelRect.anchoredPosition = new Vector2(-32f, -96f);
-        rankPanelRect.sizeDelta = new Vector2(220f, 132f);
+        rankPanelRect.anchorMin = new Vector2(0f, 1f);
+        rankPanelRect.anchorMax = new Vector2(0f, 1f);
+        rankPanelRect.pivot = new Vector2(0f, 1f);
+        rankPanelRect.anchoredPosition = new Vector2(32f, -96f);
+        rankPanelRect.sizeDelta = new Vector2(240f, 224f);
 
-        MakeText(canvasGo.transform, font, "RACE POSITION", 16, TextAnchor.UpperRight,
-            Vector2.one, new Vector2(-50f, -108f), new Vector2(184f, 24f), Color.white);
-        rankText = MakeText(canvasGo.transform, font, "1ST", 58, TextAnchor.UpperRight,
-            Vector2.one, new Vector2(-50f, -128f), new Vector2(184f, 66f), DemoMaterials.Amber);
+        MakeText(canvasGo.transform, font, "LAP", 16, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -108f), new Vector2(200f, 24f), Color.white);
+        stageText = MakeText(canvasGo.transform, font, "01 / 03", 44, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -128f), new Vector2(200f, 54f), DemoMaterials.Amber);
+        stageText.fontStyle = FontStyle.Bold;
+
+        MakeText(canvasGo.transform, font, "RACE POSITION", 16, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -184f), new Vector2(200f, 24f), Color.white);
+        rankText = MakeText(canvasGo.transform, font, "1ST", 42, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -202f), new Vector2(200f, 48f), DemoMaterials.Amber);
         rankText.fontStyle = FontStyle.Bold;
-        rankCountText = MakeText(canvasGo.transform, font, "OF 05", 20, TextAnchor.UpperRight,
-            Vector2.one, new Vector2(-50f, -194f), new Vector2(184f, 28f), new Color(0.85f, 0.93f, 1f));
+        rankCountText = MakeText(canvasGo.transform, font, "OF 05", 18, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -250f), new Vector2(200f, 24f), new Color(0.85f, 0.93f, 1f));
 
         speedText = MakeText(canvasGo.transform, font, "0", 78, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(-48f, 78f), new Vector2(320f, 90f), DemoMaterials.Amber);
@@ -292,11 +390,66 @@ public class RaceHud : MonoBehaviour
         overdriveFill.rectTransform.anchoredPosition = Vector2.zero;
         overdriveFill.rectTransform.sizeDelta = new Vector2(0f, 12f);
 
+        weaponModeText = MakeText(canvasGo.transform, font, "[RAPID]", 17, TextAnchor.LowerRight,
+            new Vector2(1f, 0f), new Vector2(-48f, 210f), new Vector2(300f, 24f), DemoMaterials.Cyan);
+        powerCooldownPanel = new GameObject("PowerShotCooldown");
+        powerCooldownPanel.transform.SetParent(canvasGo.transform, false);
+        RectTransform powerCooldownPanelRect = powerCooldownPanel.AddComponent<RectTransform>();
+        powerCooldownPanelRect.anchorMin = new Vector2(1f, 0f);
+        powerCooldownPanelRect.anchorMax = new Vector2(1f, 0f);
+        powerCooldownPanelRect.pivot = new Vector2(1f, 0f);
+        powerCooldownPanelRect.anchoredPosition = new Vector2(-48f, 184f);
+        powerCooldownPanelRect.sizeDelta = new Vector2(220f, 10f);
+
+        Image powerCooldownBackground = MakeImage(powerCooldownPanel.transform, new Color(1f, 1f, 1f, 0.16f));
+        RectTransform powerCooldownBackgroundRect = powerCooldownBackground.rectTransform;
+        powerCooldownBackgroundRect.anchorMin = Vector2.zero;
+        powerCooldownBackgroundRect.anchorMax = Vector2.one;
+        powerCooldownBackgroundRect.offsetMin = Vector2.zero;
+        powerCooldownBackgroundRect.offsetMax = Vector2.zero;
+
+        powerCooldownFill = MakeImage(powerCooldownPanel.transform, DemoMaterials.Magenta);
+        powerCooldownFill.rectTransform.anchorMin = new Vector2(0f, 0f);
+        powerCooldownFill.rectTransform.anchorMax = new Vector2(0f, 0f);
+        powerCooldownFill.rectTransform.pivot = new Vector2(0f, 0f);
+        powerCooldownFill.rectTransform.anchoredPosition = Vector2.zero;
+        powerCooldownFill.rectTransform.sizeDelta = new Vector2(220f, 10f);
+        powerCooldownPanel.SetActive(false);
+
+        orbBossPanel = new GameObject("OrbBossHealth");
+        orbBossPanel.transform.SetParent(canvasGo.transform, false);
+        RectTransform orbPanelRect = orbBossPanel.AddComponent<RectTransform>();
+        orbPanelRect.anchorMin = new Vector2(0.5f, 1f);
+        orbPanelRect.anchorMax = new Vector2(0.5f, 1f);
+        orbPanelRect.pivot = new Vector2(0.5f, 1f);
+        orbPanelRect.anchoredPosition = new Vector2(0f, -82f);
+        orbPanelRect.sizeDelta = new Vector2(500f, 44f);
+
+        orbBossStatusText = MakeText(orbBossPanel.transform, font, "ORB", 16, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -2f), new Vector2(480f, 22f), Color.white);
+        orbBossStatusText.fontStyle = FontStyle.Bold;
+
+        Image orbHealthBg = MakeImage(orbBossPanel.transform, new Color(1f, 1f, 1f, 0.16f));
+        RectTransform orbHealthBgRect = orbHealthBg.rectTransform;
+        orbHealthBgRect.anchorMin = new Vector2(0.5f, 0f);
+        orbHealthBgRect.anchorMax = new Vector2(0.5f, 0f);
+        orbHealthBgRect.pivot = new Vector2(0.5f, 0f);
+        orbHealthBgRect.anchoredPosition = new Vector2(0f, 4f);
+        orbHealthBgRect.sizeDelta = new Vector2(460f, 12f);
+
+        orbHealthFill = MakeImage(orbHealthBg.transform, DemoMaterials.Magenta);
+        orbHealthFill.rectTransform.anchorMin = new Vector2(0f, 0f);
+        orbHealthFill.rectTransform.anchorMax = new Vector2(0f, 0f);
+        orbHealthFill.rectTransform.pivot = new Vector2(0f, 0f);
+        orbHealthFill.rectTransform.anchoredPosition = Vector2.zero;
+        orbHealthFill.rectTransform.sizeDelta = new Vector2(460f, 12f);
+        orbBossPanel.SetActive(false);
+
         calloutText = MakeText(canvasGo.transform, font, "", 42, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(640f, 60f), DemoMaterials.Cyan);
 
         hintText = MakeText(canvasGo.transform, font,
-            "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK  FIRE     SHIFT / RIGHT CLICK  OVERDRIVE",
+            "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK / CTRL  FIRE     RMB / TAB / LB  WEAPON MODE     SPACE  OVERDRIVE     ESC  MENU",
             15, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1400f, 24f),
             new Color(1f, 1f, 1f, 0.75f));
 
@@ -324,7 +477,12 @@ public class RaceHud : MonoBehaviour
         }
 
         BuildOrbWarning(canvasGo.transform, font);
+        BuildPauseOverlay(canvasGo.transform, font);
         BuildEndOverlay(canvasGo.transform, font);
+
+        countdownText = MakeText(canvasGo.transform, font, "3", 96, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(500f, 140f), DemoMaterials.Amber);
+        countdownText.fontStyle = FontStyle.Bold;
     }
 
     void BuildOrbWarning(Transform parent, Font font)
@@ -334,7 +492,7 @@ public class RaceHud : MonoBehaviour
         panelRect.anchorMin = new Vector2(0.5f, 1f);
         panelRect.anchorMax = new Vector2(0.5f, 1f);
         panelRect.pivot = new Vector2(0.5f, 1f);
-        panelRect.anchoredPosition = new Vector2(0f, -106f);
+        panelRect.anchoredPosition = new Vector2(0f, -138f);
         panelRect.sizeDelta = new Vector2(420f, 48f);
         orbWarningText = MakeText(orbWarningPanel.transform, font, "ORB TARGETING CENTER LANE", 22,
             TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero,
@@ -413,6 +571,72 @@ public class RaceHud : MonoBehaviour
             eventSystem.AddComponent<EventSystem>();
             eventSystem.AddComponent<InputSystemUIInputModule>();
         }
+    }
+
+    void BuildPauseOverlay(Transform parent, Font font)
+    {
+        pauseOverlay = new GameObject("PauseOverlay");
+        pauseOverlay.transform.SetParent(parent, false);
+        Image backdrop = pauseOverlay.AddComponent<Image>();
+        backdrop.color = new Color(0.015f, 0.02f, 0.06f, 0.82f);
+        backdrop.raycastTarget = true;
+        RectTransform backdropRect = backdrop.rectTransform;
+        backdropRect.anchorMin = Vector2.zero;
+        backdropRect.anchorMax = Vector2.one;
+        backdropRect.offsetMin = Vector2.zero;
+        backdropRect.offsetMax = Vector2.zero;
+
+        Image panel = MakeImage(pauseOverlay.transform, new Color(0.035f, 0.055f, 0.12f, 0.98f));
+        panel.raycastTarget = true;
+        RectTransform panelRect = panel.rectTransform;
+        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.sizeDelta = new Vector2(480f, 390f);
+
+        Text title = MakeText(panel.transform, font, "PAUSED", 44, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 1f), new Vector2(0f, -42f), new Vector2(420f, 64f), DemoMaterials.Cyan);
+        title.fontStyle = FontStyle.Bold;
+
+        CreatePauseButton(panel.transform, font, "RESUME", new Vector2(0f, 55f), ResumeGame);
+        CreatePauseButton(panel.transform, font, "RESTART", new Vector2(0f, -35f), RetryRace);
+        CreatePauseButton(panel.transform, font, "QUIT", new Vector2(0f, -125f), QuitGame);
+        pauseOverlay.SetActive(false);
+    }
+
+    void CreatePauseButton(Transform parent, Font font, string label, Vector2 position,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject buttonObject = new GameObject(label + "Button");
+        buttonObject.transform.SetParent(parent, false);
+        Image image = buttonObject.AddComponent<Image>();
+        image.color = DemoMaterials.Magenta;
+        Button button = buttonObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+        button.onClick.AddListener(onClick);
+
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = new Vector2(0.5f, 0.5f);
+        buttonRect.anchorMax = new Vector2(0.5f, 0.5f);
+        buttonRect.pivot = new Vector2(0.5f, 0.5f);
+        buttonRect.anchoredPosition = position;
+        buttonRect.sizeDelta = new Vector2(300f, 64f);
+
+        Text buttonLabel = MakeText(buttonObject.transform, font, label, 24, TextAnchor.MiddleCenter,
+            new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 58f), Color.white);
+        buttonLabel.fontStyle = FontStyle.Bold;
+    }
+
+    void QuitGame()
+    {
+        Time.timeScale = 1f;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     void BuildStandings(List<RaceTrack.RacerStanding> standings)

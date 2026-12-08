@@ -80,6 +80,8 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void Update()
     {
+        if (Time.timeScale <= 0f || !RaceHud.RaceStarted) return;
+
         shotSlowTimer = Mathf.Max(0f, shotSlowTimer - Time.deltaTime);
         flashTimer = Mathf.Max(0f, flashTimer - Time.deltaTime);
         collisionCooldown = Mathf.Max(0f, collisionCooldown - Time.deltaTime);
@@ -146,8 +148,9 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount)
     {
-        shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration);
-        flashTimer = 0.12f;
+        float impactScale = Mathf.Clamp(amount / 18f, 1f, 2.2f);
+        shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration * impactScale);
+        flashTimer = Mathf.Max(flashTimer, 0.12f * impactScale);
         Paint(Color.white);
     }
 
