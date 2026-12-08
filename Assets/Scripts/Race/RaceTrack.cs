@@ -76,11 +76,13 @@ public class RaceTrack : MonoBehaviour
 
     public int PlayerRank(float playerDistance)
     {
+        RacerStanding playerStanding = new RacerStanding("PLAYER", playerDistance, true);
         int rank = 1;
         for (int i = 0; i < RivalCar.Active.Count; i++)
         {
             RivalCar rival = RivalCar.Active[i];
-            if (rival != null && rival.IsAlive && rival.Distance >= playerDistance)
+            if (rival != null && rival.IsAlive
+                && CompareStandings(new RacerStanding(rival.RacerName, rival.Distance, false), playerStanding) < 0)
                 rank++;
         }
         return rank;
@@ -99,14 +101,16 @@ public class RaceTrack : MonoBehaviour
                 standings.Add(new RacerStanding(rival.RacerName, rival.Distance, false));
         }
 
-        standings.Sort((left, right) =>
-        {
-            int distanceOrder = right.Distance.CompareTo(left.Distance);
-            if (distanceOrder != 0) return distanceOrder;
-            if (left.IsPlayer != right.IsPlayer) return left.IsPlayer ? 1 : -1;
-            return string.CompareOrdinal(left.Name, right.Name);
-        });
+        standings.Sort(CompareStandings);
         return standings;
+    }
+
+    static int CompareStandings(RacerStanding left, RacerStanding right)
+    {
+        int distanceOrder = right.Distance.CompareTo(left.Distance);
+        if (distanceOrder != 0) return distanceOrder;
+        if (left.IsPlayer != right.IsPlayer) return left.IsPlayer ? 1 : -1;
+        return string.CompareOrdinal(left.Name, right.Name);
     }
 
     void Awake()

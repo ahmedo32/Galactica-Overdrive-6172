@@ -243,7 +243,7 @@ public class RaceHud : MonoBehaviour
         endTitle.color = completed && playerPlace == 1 ? DemoMaterials.Cyan : DemoMaterials.Magenta;
         endSubtitle.text = completed
             ? "FINISHED " + Ordinal(playerPlace) + " OF " + standings.Count
-            : "WERE IN " + Ordinal(playerPlace) + " OF " + standings.Count + " WHEN DESTROYED";
+            : "YOU WERE IN " + Ordinal(playerPlace) + " OF " + standings.Count + " WHEN DESTROYED";
         retryLabel.text = completed ? "RACE AGAIN" : "TRY AGAIN";
         BuildStandings(standings);
         endOverlay.SetActive(true);
@@ -445,8 +445,8 @@ public class RaceHud : MonoBehaviour
         orbHealthFill.rectTransform.sizeDelta = new Vector2(460f, 12f);
         orbBossPanel.SetActive(false);
 
-        calloutText = MakeText(canvasGo.transform, font, "", 42, TextAnchor.MiddleCenter,
-            new Vector2(0.5f, 0.5f), new Vector2(0f, -150f), new Vector2(640f, 60f), DemoMaterials.Cyan);
+        calloutText = MakeText(canvasGo.transform, font, "", 26, TextAnchor.LowerLeft,
+            new Vector2(0f, 0f), new Vector2(48f, 150f), new Vector2(340f, 38f), DemoMaterials.Cyan);
 
         hintText = MakeText(canvasGo.transform, font,
             "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK / CTRL  FIRE     RMB / TAB / LB  WEAPON MODE     SPACE  OVERDRIVE     ESC  MENU",
