@@ -56,6 +56,7 @@ public class GalacticaCoreController : MonoBehaviour
     Vector2 reticlePos;
     Transform visual;
     AudioSource engine;
+    [SerializeField] private AudioClip engineSound;
 
     public float TravelSpeed => RaceHud.RaceStarted
         ? Mathf.Max(0f, (currentForwardSpeed + bonusSpeed) * speedScale)
@@ -561,7 +562,7 @@ public class GalacticaCoreController : MonoBehaviour
     void SetupEngine()
     {
         engine = gameObject.AddComponent<AudioSource>();
-        engine.clip = EngineClip();
+        engine.clip = engineSound != null ? engineSound : EngineClip();
         engine.loop = true;
         engine.volume = 0.09f;
         engine.pitch = 0.9f;
@@ -574,7 +575,7 @@ public class GalacticaCoreController : MonoBehaviour
     {
         if (engine == null) return;
         engine.pitch = Mathf.Lerp(0.72f, 1.55f, Speed01);
-        engine.volume = IsBoosting ? 0.16f : IsDrafting ? 0.13f : 0.09f;
+        engine.volume = IsBoosting ? 0.6f : IsDrafting ? 0.4f : 0.3f;
     }
 
     static AudioClip EngineClip()
