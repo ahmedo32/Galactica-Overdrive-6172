@@ -46,15 +46,20 @@ public class GalacticaCoreController : MonoBehaviour
     [SerializeField] private float reticleSpeed = 800f;
     [SerializeField] private GameObject projectilePrefab;
     [SerializeField] private Transform firePoint;
-    [SerializeField] private float fireRate = 0.2f;
+    [SerializeField] private float fireRate = 0.3f;
+    [SerializeField] private float powerShotCooldownDuration = 1.6f;
     float nextFireTime;
+    float powerShotCooldown;
+    bool powerShotMode;
 
     Camera mainCam;
     Vector2 reticlePos;
     Transform visual;
     AudioSource engine;
 
-    public float TravelSpeed => Mathf.Max(0f, (currentForwardSpeed + bonusSpeed) * speedScale);
+    public float TravelSpeed => RaceHud.RaceStarted
+        ? Mathf.Max(0f, (currentForwardSpeed + bonusSpeed) * speedScale)
+        : 0f;
     public float CruiseSpeed => currentForwardSpeed;
     public float Speed01 => Mathf.Clamp01(TravelSpeed / (maxSpeed + 18f));
     public float HullNormalized => maxHullHealth <= 0f ? 0f : Mathf.Clamp01(currentHullHealth / maxHullHealth);
@@ -67,6 +72,10 @@ public class GalacticaCoreController : MonoBehaviour
     public bool BoostReady => boostCooldown <= 0f && overdriveCharge >= OverdriveActivationCost;
     public bool IsRaceFinished => raceFinished;
     public float OverdriveNormalized => overdriveCharge / 100f;
+    public bool IsPowerShotMode => powerShotMode;
+    public float PowerShotCooldownNormalized => powerShotCooldownDuration <= 0f
+        ? 0f
+        : Mathf.Clamp01(powerShotCooldown / powerShotCooldownDuration);
 
     void Awake()
     {
@@ -137,12 +146,18 @@ public class GalacticaCoreController : MonoBehaviour
             UpdateEngine();
             return;
         }
+        if (Time.timeScale <= 0f || !RaceHud.RaceStarted)
+        {
+            UpdateEngine();
+            return;
+        }
 
         float dt = Time.deltaTime;
         invulnTimer -= dt;
         carCollisionCooldown = Mathf.Max(0f, carCollisionCooldown - dt);
         boostTimer -= dt;
         boostCooldown -= dt;
+        powerShotCooldown = Mathf.Max(0f, powerShotCooldown - dt);
         speedScale = Mathf.MoveTowards(speedScale, 1f, dt * 0.4f);
 
         ReadThrottleAndSteer();
@@ -221,11 +236,9 @@ public class GalacticaCoreController : MonoBehaviour
         }
 
         bool boostPressed = false;
-        Mouse mouse = Mouse.current;
         Keyboard kb = Keyboard.current;
         Gamepad pad = Gamepad.current;
-        if (mouse != null && mouse.rightButton.wasPressedThisFrame) boostPressed = true;
-        if (kb != null && kb.leftShiftKey.wasPressedThisFrame) boostPressed = true;
+        if (kb != null && kb.spaceKey.wasPressedThisFrame) boostPressed = true;
         if (pad != null && pad.buttonSouth.wasPressedThisFrame) boostPressed = true;
 
         if (boostPressed && BoostReady)
@@ -387,18 +400,27 @@ public class GalacticaCoreController : MonoBehaviour
         Keyboard kb = Keyboard.current;
         Gamepad pad = Gamepad.current;
 
+        bool toggleWeaponMode = (mouse != null && mouse.rightButton.wasPressedThisFrame)
+            || (kb != null && kb.tabKey.wasPressedThisFrame)
+            || (pad != null && pad.leftShoulder.wasPressedThisFrame);
+        if (toggleWeaponMode)
+            powerShotMode = !powerShotMode;
+
         bool firing = (mouse != null && mouse.leftButton.isPressed)
-            || (kb != null && kb.spaceKey.isPressed)
+            || (kb != null && kb.leftCtrlKey.isPressed)
             || (pad != null && pad.rightTrigger.isPressed);
 
-        if (firing && Time.time >= nextFireTime)
+        if (firing && Time.time >= nextFireTime && (!powerShotMode || powerShotCooldown <= 0f))
         {
-            nextFireTime = Time.time + fireRate;
-            FirePrimaryCannon();
+            float shotInterval = powerShotMode ? powerShotCooldownDuration : fireRate;
+            nextFireTime = Time.time + shotInterval;
+            if (powerShotMode)
+                powerShotCooldown = powerShotCooldownDuration;
+            FirePrimaryCannon(powerShotMode);
         }
     }
 
-    void FirePrimaryCannon()
+    void FirePrimaryCannon(bool isPowerShot)
     {
         if (mainCam == null || projectilePrefab == null) return;
 
@@ -420,7 +442,7 @@ public class GalacticaCoreController : MonoBehaviour
 
         GameObject projObj = Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
         CannonProjectile proj = projObj.GetComponent<CannonProjectile>();
-        if (proj != null) proj.Initialize(targetPoint);
+        if (proj != null) proj.Initialize(targetPoint, isPowerShot);
     }
 
     public void ApplyCollisionDamage(float damage, float slowPenalty)

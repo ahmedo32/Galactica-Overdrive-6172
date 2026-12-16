@@ -175,7 +175,8 @@ MonoBehaviour:
   reticleSpeed: 800
   projectilePrefab: {fileID: 8138328589181557051, guid: bb662cee9d8845246a591497dadcd7d1, type: 3}
   firePoint: {fileID: 0}
-  fireRate: 0.2
+  fireRate: 0.3
+  powerShotCooldownDuration: 1.6
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
