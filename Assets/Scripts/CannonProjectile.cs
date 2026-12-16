@@ -5,6 +5,7 @@ public class CannonProjectile : MonoBehaviour
     [SerializeField] private float speed = 120f;
     [SerializeField] private float damage = 18f;
     [SerializeField] private float lifeTime = 3f;
+    [SerializeField] private AudioClip impactSound;
 
     private Vector3 moveDirection;
     private TrailRenderer trail;
@@ -67,5 +68,9 @@ public class CannonProjectile : MonoBehaviour
         }
 
         Destroy(gameObject); // Explode / impact
+        if (impactSound != null){
+            Debug.Log("Impact sound triggered!");
+            AudioSource.PlayClipAtPoint(impactSound, Camera.main.transform.position, 1f);
+        }
     }
 }

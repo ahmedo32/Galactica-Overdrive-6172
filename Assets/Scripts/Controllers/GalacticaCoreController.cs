@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
@@ -57,6 +57,22 @@ public class GalacticaCoreController : MonoBehaviour
     Transform visual;
     AudioSource engine;
     [SerializeField] private AudioClip engineSound;
+    [Header("Weapon Audio")]
+    [SerializeField] private AudioClip cannonSound;
+    [SerializeField] private AudioClip powerShotSound;
+    private AudioSource weaponAudio;
+
+    [Header("Collision Audio")]
+    [SerializeField] private AudioClip collisionSound;
+
+    private AudioSource collisionAudio;
+    [Header("Boost Audio")]
+    [SerializeField] private AudioClip boostSound;
+    private AudioSource boostAudio;
+
+    [Header("Countdown Audio")]
+    [SerializeField] private AudioClip countdownSound;
+    [SerializeField] private AudioClip raceStartSound;
 
     public float TravelSpeed => RaceHud.RaceStarted
         ? Mathf.Max(0f, (currentForwardSpeed + bonusSpeed) * speedScale)
@@ -97,7 +113,7 @@ public class GalacticaCoreController : MonoBehaviour
     }
 
     void Start()
-    {
+    {   
         currentHullHealth = maxHullHealth;
         currentForwardSpeed = baseSpeed;
         distanceAlongTrack = transform.position.z;
@@ -115,13 +131,32 @@ public class GalacticaCoreController : MonoBehaviour
             rig.Follow(this);
         }
 
-        if (FindAnyObjectByType<RaceHud>() == null)
-            new GameObject("RaceHud").AddComponent<RaceHud>();
+        RaceHud hud = FindAnyObjectByType<RaceHud>();
+
+        if (hud == null)
+            hud = new GameObject("RaceHud").AddComponent<RaceHud>();
+
+        hud.countdownSound = countdownSound;
+        hud.raceStartSound = raceStartSound;
 
         visual = transform.Find("VisualMesh");
         StyleShip();
         StyleReticle();
         SetupEngine();
+        weaponAudio = gameObject.AddComponent<AudioSource>();
+        weaponAudio.playOnAwake = false;
+        weaponAudio.loop = false;
+        weaponAudio.volume = 0.5f;
+
+        collisionAudio = gameObject.AddComponent<AudioSource>();
+        collisionAudio.playOnAwake = false;
+        collisionAudio.loop = false;
+        collisionAudio.volume = 0.6f;
+
+        boostAudio = gameObject.AddComponent<AudioSource>();
+        boostAudio.playOnAwake = false;
+        boostAudio.loop = false;
+        boostAudio.volume = 0.6f;
 
         if (reticleUI != null)
         {
@@ -242,11 +277,15 @@ public class GalacticaCoreController : MonoBehaviour
         if (kb != null && kb.spaceKey.wasPressedThisFrame) boostPressed = true;
         if (pad != null && pad.buttonSouth.wasPressedThisFrame) boostPressed = true;
 
-        if (boostPressed && BoostReady)
-        {
+        if (boostPressed && BoostReady){
             overdriveCharge -= OverdriveActivationCost;
             boostTimer = BoostDuration;
             boostCooldown = BoostCooldownTime;
+            Debug.Log("Boost activated!");
+
+            if (boostSound != null){
+                boostAudio.PlayOneShot(boostSound);
+            }
         }
         else if (boostPressed)
         {
@@ -444,6 +483,12 @@ public class GalacticaCoreController : MonoBehaviour
         GameObject projObj = Instantiate(projectilePrefab, spawnPos, Quaternion.identity);
         CannonProjectile proj = projObj.GetComponent<CannonProjectile>();
         if (proj != null) proj.Initialize(targetPoint, isPowerShot);
+        
+        AudioClip shotSound = isPowerShot ? powerShotSound : cannonSound;
+        if (shotSound != null)
+        {
+            weaponAudio.PlayOneShot(shotSound);
+        }
     }
 
     public void ApplyCollisionDamage(float damage, float slowPenalty)
@@ -486,6 +531,10 @@ public class GalacticaCoreController : MonoBehaviour
             knockDirection = Random.value < 0.5f ? -1f : 1f;
         lateralVelocity = Mathf.Clamp(lateralVelocity + knockDirection * 12f, -22f, 22f);
         RaceCamera.Shake(0.2f);
+
+        if (collisionSound != null){
+            collisionAudio.PlayOneShot(collisionSound);
+        }
     }
 
     void StyleShip()

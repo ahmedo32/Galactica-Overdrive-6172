@@ -178,6 +178,12 @@ MonoBehaviour:
   fireRate: 0.3
   powerShotCooldownDuration: 1.6
   engineSound: {fileID: 8300000, guid: 07b9c01f89215dd49bf16982e887e761, type: 3}
+  cannonSound: {fileID: 8300000, guid: 02eea8a6f24a34948a5a676d3aba8681, type: 3}
+  powerShotSound: {fileID: 8300000, guid: 2ea62dc6af12fd24b91438e8455278f3, type: 3}
+  collisionSound: {fileID: 8300000, guid: 910ad75858610304c9391909c5e644e5, type: 3}
+  boostSound: {fileID: 8300000, guid: bbd82fffbeaa91c498b6616b37c86fa8, type: 3}
+  countdownSound: {fileID: 8300000, guid: 31ed1f4d0cc785642835f5b1c87f18c6, type: 3}
+  raceStartSound: {fileID: 8300000, guid: 0daaba903bf9b2d448a116e01943b4bb, type: 3}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0

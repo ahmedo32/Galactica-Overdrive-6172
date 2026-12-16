@@ -10,6 +10,12 @@ public class RaceHud : MonoBehaviour
 {
     public static RaceHud Instance { get; private set; }
     public static bool RaceStarted { get; private set; }
+    [Header("Countdown Audio")]
+    public AudioClip countdownSound;
+    public AudioClip raceStartSound;
+
+    private AudioSource countdownAudio;
+    private int lastCountdownNumber = -1;
 
     GalacticaCoreController ship;
     OrbBossController orbBoss;
@@ -100,6 +106,11 @@ public class RaceHud : MonoBehaviour
         orbBoss = FindAnyObjectByType<OrbBossController>();
         uiFont = LoadFont();
         Build(uiFont);
+        
+        countdownAudio = gameObject.AddComponent<AudioSource>();
+        countdownAudio.playOnAwake = false;
+        countdownAudio.loop = false;
+        countdownAudio.volume = 0.6f;
     }
 
     void Update()
@@ -283,10 +294,8 @@ public class RaceHud : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(null);
     }
 
-    void UpdateRaceCountdown()
-    {
-        if (RaceStarted)
-        {
+    void UpdateRaceCountdown(){
+        if (RaceStarted){
             if (goMessageTimer > 0f)
             {
                 goMessageTimer -= Time.deltaTime;
@@ -297,16 +306,28 @@ public class RaceHud : MonoBehaviour
         }
 
         countdownRemaining -= Time.deltaTime;
-        if (countdownRemaining > 0f)
-        {
-            countdownText.text = Mathf.CeilToInt(countdownRemaining).ToString();
+
+        if (countdownRemaining > 0f){
+            int countdownNumber = Mathf.CeilToInt(countdownRemaining);
+            countdownText.text = countdownNumber.ToString();
+
+            if (countdownNumber != lastCountdownNumber){
+                lastCountdownNumber = countdownNumber;
+
+                if (countdownSound != null)
+                    countdownAudio.PlayOneShot(countdownSound);
+            }
+
             return;
         }
 
-        RaceStarted = true;
-        countdownText.text = "GO!";
-        goMessageTimer = 0.75f;
-    }
+    RaceStarted = true;
+    countdownText.text = "GO!";
+    goMessageTimer = 0.75f;
+
+    if (raceStartSound != null)
+        countdownAudio.PlayOneShot(raceStartSound);
+}
 
     void Build(Font font)
     {
