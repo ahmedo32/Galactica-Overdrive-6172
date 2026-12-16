@@ -6,6 +6,15 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/SpaceRacingMenus/Scenes/MainMenu.unity
+    guid: dcf4441e258c45d42ba3ceb581260607
+  - enabled: 1
+    path: Assets/SpaceRacingMenus/Scenes/Game.unity
+    guid: e146db84a7d66e34698af626743ef7a0
+  - enabled: 1
+    path: Assets/SpaceRacingMenus/Scenes/Story.unity
+    guid: 9aafeff41f4296c44bbab666a760d2e1
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
