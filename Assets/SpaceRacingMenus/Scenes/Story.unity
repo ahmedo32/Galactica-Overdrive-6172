@@ -297,10 +297,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3593173324750006410, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 3593173324750006410, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 5011427524262506463, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
       propertyPath: m_Name
       value: UI_QuitDialog
       objectReference: {fileID: 0}
+    - target: {fileID: 5875078818906549745, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 5875078818906549745, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 7365383220746798369, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -451,6 +467,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   selectedMarker: {fileID: 2094697707}
+  hoverSound: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
+  clickSound: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
 --- !u!114 &471092247
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -674,6 +692,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3328223502267640695, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 3328223502267640695, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 3926823279155720848, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
       propertyPath: m_Name
       value: UI_PauseMenu
@@ -682,6 +708,22 @@ PrefabInstance:
       propertyPath: quitDialog
       value: 
       objectReference: {fileID: 329517357}
+    - target: {fileID: 4526815418653613414, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
+    - target: {fileID: 4526815418653613414, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 6722829050959433254, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 6722829050959433254, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 8729982179860952697, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -832,6 +874,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   selectedMarker: {fileID: 1187263522}
+  hoverSound: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
+  clickSound: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
 --- !u!114 &697850661
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -968,6 +1012,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   selectedMarker: {fileID: 1431067399}
+  hoverSound: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
+  clickSound: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
 --- !u!114 &703236784
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1297,6 +1343,135 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 820736554}
   m_CullTransparentMesh: 1
+--- !u!1 &895718812
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 895718814}
+  - component: {fileID: 895718813}
+  m_Layer: 0
+  m_Name: StoryMusic
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!82 &895718813
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 895718812}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: e0172ac3774cf6d43a7b07720a9cfd2c, type: 3}
+  m_PlayOnAwake: 1
+  m_Volume: 0.4
+  m_Pitch: 1
+  Loop: 1
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!4 &895718814
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 895718812}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -34.84079, y: 0, z: 1199.9287}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1115413226
 GameObject:
   m_ObjectHideFlags: 0
@@ -1911,6 +2086,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2950972180506346731, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 2950972180506346731, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 4688685160860875733, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
       propertyPath: pauseMenu
       value: 
@@ -2238,3 +2421,4 @@ SceneRoots:
   - {fileID: 1840977103}
   - {fileID: 561337794}
   - {fileID: 329517356}
+  - {fileID: 895718814}
