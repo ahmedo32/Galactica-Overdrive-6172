@@ -5,6 +5,9 @@ public class OrbBomb : MonoBehaviour, IDamageable
     [SerializeField] private float damageToPlayer = 25f;
     [SerializeField] private float slowPenalty = 0.5f;
     float fallSpeed;
+    [Header("Bomb Audio")]
+    public AudioClip bombCollisionSound;
+    public AudioClip bombDestroySound;
 
     void Awake()
     {
@@ -47,12 +50,35 @@ public class OrbBomb : MonoBehaviour, IDamageable
         }
     }
 
-    private void Explode(bool shotByGunner)
+   private void Explode(bool shotByGunner)
     {
         if (shotByGunner)
         {
             Debug.Log("<color=green>Bomb intercepted by Gunner!</color>");
+
+            if (bombDestroySound != null)
+            {
+                AudioSource.PlayClipAtPoint(
+                    bombDestroySound,
+                    Camera.main != null
+                        ? Camera.main.transform.position
+                        : transform.position,
+                    1f
+                );
+            }
         }
+        else
+        {
+            if (bombCollisionSound != null)
+            {
+                AudioSource.PlayClipAtPoint(
+                    bombCollisionSound,
+                    transform.position,
+                    1f
+                );
+            }
+        }
+
         Destroy(gameObject);
     }
 }

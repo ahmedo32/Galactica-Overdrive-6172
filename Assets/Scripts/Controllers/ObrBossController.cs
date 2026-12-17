@@ -28,6 +28,12 @@ public class OrbBossController : MonoBehaviour, IDamageable
     [SerializeField] private GameObject bombPrefab;
     [SerializeField] private float dropInterval = 3f;
     [SerializeField] private float bombWarningDuration = 1f;
+    [Header("Orb Audio")]
+    [SerializeField] private AudioClip bombWarningSound;
+    [SerializeField] private AudioClip bombDropSound;
+
+    [SerializeField] private AudioClip orbStunSound;
+    [SerializeField] private AudioClip orbRecoverSound;
     private float nextDropTime = 0f;
 
     private Renderer orbRenderer;
@@ -126,6 +132,13 @@ public class OrbBossController : MonoBehaviour, IDamageable
             : LaneFor(currentSway);
         bombPlanned = true;
         RaceHud.SetOrbWarning(true, plannedBombLane);
+        if (bombWarningSound != null && Camera.main != null){
+            AudioSource.PlayClipAtPoint(
+                bombWarningSound,
+                Camera.main.transform.position,
+                0.8f
+            );
+        }
     }
 
     private void DropBomb()
@@ -139,6 +152,14 @@ public class OrbBossController : MonoBehaviour, IDamageable
 
         GameObject bomb = Instantiate(bombPrefab, dropPos, Quaternion.identity);
         bomb.transform.localScale = Vector3.one * 2.5f;
+        if (bombDropSound != null && Camera.main != null)
+        {
+            AudioSource.PlayClipAtPoint(
+                bombDropSound,
+                Camera.main.transform.position,
+                0.8f
+            );
+        }
     }
 
     private void UpdateLaneDwell(float deltaTime)
@@ -181,6 +202,13 @@ public class OrbBossController : MonoBehaviour, IDamageable
             bombPlanned = false;
         }
         Paint(stunnedColor);
+        if (orbStunSound != null && Camera.main != null){
+            AudioSource.PlayClipAtPoint(
+                orbStunSound,
+                Camera.main.transform.position,
+                1f
+            );
+        }
         Debug.Log("<color=yellow>ORB STUNNED / DISABLED!</color>");
     }
 
@@ -194,6 +222,13 @@ public class OrbBossController : MonoBehaviour, IDamageable
         currentState = OrbState.Active;
         currentHealth = maxHealth; // Reset for next phase
         Paint(activeColor);
+        if (orbRecoverSound != null && Camera.main != null){
+            AudioSource.PlayClipAtPoint(
+                orbRecoverSound,
+                Camera.main.transform.position,
+                1f
+            );
+        }
         nextDropTime = Time.time + dropInterval;
         Debug.Log("<color=magenta>ORB RECOVERED!</color>");
     }

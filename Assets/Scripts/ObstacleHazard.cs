@@ -4,7 +4,11 @@ public class ObstacleHazard : MonoBehaviour, IDamageable
 {
     [SerializeField] private float obstacleHealth = 25f;
     [SerializeField] private float damageToCar = 20f;
-    [SerializeField] private float slowDownPenalty = 0.5f; // Multiplier on car speed
+    [SerializeField] private float slowDownPenalty = 0.5f;
+
+    [Header("Obstacle Audio")]
+    public AudioClip obstacleCollisionSound;
+    public AudioClip obstacleDestroySound;
 
     public void TakeDamage(float amount)
     {
@@ -13,6 +17,13 @@ public class ObstacleHazard : MonoBehaviour, IDamageable
         {
             // Destroy obstacle if the gunner shoots it in advance
             Destroy(gameObject);
+            if (obstacleDestroySound != null){
+                AudioSource.PlayClipAtPoint(
+                    obstacleDestroySound,
+                    Camera.main.transform.position,
+                    0.6f
+                );
+            }
         }
     }
 
@@ -34,6 +45,9 @@ public class ObstacleHazard : MonoBehaviour, IDamageable
         {
             car.ApplyCollisionDamage(damageToCar, slowDownPenalty, transform.position);
             Destroy(gameObject);
+            if (obstacleCollisionSound != null){
+                AudioSource.PlayClipAtPoint(obstacleCollisionSound,transform.position,0.8f);
+            }
         }
     }
 }

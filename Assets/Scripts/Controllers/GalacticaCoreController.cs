@@ -74,6 +74,10 @@ public class GalacticaCoreController : MonoBehaviour
     [SerializeField] private AudioClip countdownSound;
     [SerializeField] private AudioClip raceStartSound;
 
+    [Header("Obstacle Audio")]
+    public AudioClip obstacleCollisionSound;
+    public AudioClip obstacleDestroySound;
+    
     public float TravelSpeed => RaceHud.RaceStarted
         ? Mathf.Max(0f, (currentForwardSpeed + bonusSpeed) * speedScale)
         : 0f;

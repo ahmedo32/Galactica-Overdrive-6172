@@ -512,7 +512,16 @@ public class RaceTrack : MonoBehaviour
         body.useGravity = false;
 
         DemoMaterials.Paint(go.GetComponent<Renderer>(), new Color(1f, 0.45f, 0.12f));
-        go.AddComponent<ObstacleHazard>();
+        ObstacleHazard hazard = go.AddComponent<ObstacleHazard>();
+
+        if (GalacticaCoreController.Instance != null)
+        {
+            hazard.obstacleCollisionSound =
+                GalacticaCoreController.Instance.obstacleCollisionSound;
+
+            hazard.obstacleDestroySound =
+                GalacticaCoreController.Instance.obstacleDestroySound;
+        }
         return go;
     }
 

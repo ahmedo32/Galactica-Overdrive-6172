@@ -128,4 +128,4 @@ MonoBehaviour:
   speed: 120
   damage: 18
   lifeTime: 3
-  impactSound: {fileID: 8300000, guid: fa291d50c97868d42b8d007a4c0cbccc, type: 3}
+  impactSound: {fileID: 8300000, guid: 0abdd4911609c5b4f88da7eede43b8f9, type: 3}

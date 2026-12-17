@@ -184,6 +184,8 @@ MonoBehaviour:
   boostSound: {fileID: 8300000, guid: bbd82fffbeaa91c498b6616b37c86fa8, type: 3}
   countdownSound: {fileID: 8300000, guid: 31ed1f4d0cc785642835f5b1c87f18c6, type: 3}
   raceStartSound: {fileID: 8300000, guid: 0daaba903bf9b2d448a116e01943b4bb, type: 3}
+  obstacleCollisionSound: {fileID: 8300000, guid: e261cab76d907d240b5b663140e69ada, type: 3}
+  obstacleDestroySound: {fileID: 8300000, guid: e261cab76d907d240b5b663140e69ada, type: 3}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -611,6 +613,10 @@ MonoBehaviour:
   bombPrefab: {fileID: 2441415662454058633, guid: f2c190e3ae254f24cb4c0e2a0b35acdf, type: 3}
   dropInterval: 3
   bombWarningDuration: 1
+  bombWarningSound: {fileID: 8300000, guid: e088053ee1af8434dbdfbfb7c726c085, type: 3}
+  bombDropSound: {fileID: 8300000, guid: 8499bd426b595b540b44e66ffb21ee11, type: 3}
+  orbStunSound: {fileID: 8300000, guid: 67838f2b32c5a99458b543d1eab48235, type: 3}
+  orbRecoverSound: {fileID: 8300000, guid: 31aa199cd8d6c734ea880a06a0440134, type: 3}
 --- !u!135 &762825969
 SphereCollider:
   m_ObjectHideFlags: 0

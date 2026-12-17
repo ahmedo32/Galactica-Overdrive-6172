@@ -127,3 +127,5 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OrbBomb
   damageToPlayer: 25
   slowPenalty: 0.5
+  bombCollisionSound: {fileID: 8300000, guid: a373d2eb4218db0469ebc7d7aa809740, type: 3}
+  bombDestroySound: {fileID: 8300000, guid: 90b56854b84c3a84a8f02634346d9c42, type: 3}
