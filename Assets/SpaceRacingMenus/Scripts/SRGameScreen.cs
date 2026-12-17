@@ -13,6 +13,6 @@ public class SRGameScreen : MonoBehaviour
         else if (pauseMenu && pauseMenu.IsOpen) pauseMenu.Resume();
         else Pause();
     }
-
-    public void Pause() { if (pauseMenu) pauseMenu.Open(); }
+public void Pause() { if (pauseMenu && Time.timeScale > 0f) pauseMenu.Open(); }
+    
 }

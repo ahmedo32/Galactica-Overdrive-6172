@@ -105,7 +105,7 @@ public class RaceHud : MonoBehaviour
     void Update()
     {
         Keyboard keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame
+       if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame && FindAnyObjectByType<SRGameScreen>() == null
             && (endOverlay == null || !endOverlay.activeSelf))
         {
             if (pauseOverlay.activeSelf)
