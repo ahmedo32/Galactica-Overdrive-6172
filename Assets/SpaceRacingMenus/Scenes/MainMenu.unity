@@ -412,6 +412,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 3593173324750006410, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 3593173324750006410, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 5011427524262506463, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
       propertyPath: m_Name
       value: UI_QuitDialog
@@ -420,6 +428,14 @@ PrefabInstance:
       propertyPath: m_FontData.m_MaxSize
       value: 48
       objectReference: {fileID: 0}
+    - target: {fileID: 5875078818906549745, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 5875078818906549745, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 5980747082317674094, guid: 555e63f8444b2a44088a64126db389c6, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 549
@@ -566,6 +582,14 @@ PrefabInstance:
       propertyPath: exitDialog
       value: 
       objectReference: {fileID: 2465052711083293043}
+    - target: {fileID: 3385326221821726778, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 3385326221821726778, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 4015693483944661014, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: 1
@@ -650,6 +674,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7660049892459959193, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 7660049892459959193, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 9189190685464112716, guid: bc363f74800d6f347a61a2675bfe0711, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -92.4
@@ -906,6 +938,14 @@ PrefabInstance:
       propertyPath: m_Text
       value: Game Screen Workin on it :)
       objectReference: {fileID: 0}
+    - target: {fileID: 2950972180506346731, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 2950972180506346731, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 3645542768901854122, guid: 6540101cd56349742b0d8158b86ac493, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -937,6 +977,14 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3328223502267640695, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 3328223502267640695, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 3711349269519309046, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
       propertyPath: m_FontData.m_MaxSize
       value: 48
@@ -949,6 +997,22 @@ PrefabInstance:
       propertyPath: quitDialog
       value: 
       objectReference: {fileID: 139426976}
+    - target: {fileID: 4526815418653613414, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 4526815418653613414, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
+    - target: {fileID: 6722829050959433254, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: clickSound
+      value: 
+      objectReference: {fileID: 8300000, guid: 999882d477b33794d94b243c4cf1940c, type: 3}
+    - target: {fileID: 6722829050959433254, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
+      propertyPath: hoverSound
+      value: 
+      objectReference: {fileID: 8300000, guid: c546f62c28201a541a7e54e3b672166a, type: 3}
     - target: {fileID: 8729982179860952697, guid: 5f9436cb6a409ec4aa3eb06129464287, type: 3}
       propertyPath: m_Pivot.x
       value: 0
