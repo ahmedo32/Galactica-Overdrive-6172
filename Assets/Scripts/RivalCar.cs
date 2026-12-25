@@ -86,8 +86,17 @@ public class RivalCar : MonoBehaviour, IDamageable
         flashTimer = Mathf.Max(0f, flashTimer - Time.deltaTime);
         collisionCooldown = Mathf.Max(0f, collisionCooldown - Time.deltaTime);
         returnLaneTimer = Mathf.Max(0f, returnLaneTimer - Time.deltaTime);
-        if (flashTimer <= 0f && carRenderer != null && carRenderer.material.color != bodyColor)
-            Paint(bodyColor);
+        if (flashTimer <= 0f && carRenderer != null){
+            if (carRenderer is SpriteRenderer spriteRenderer)
+            {
+                if (spriteRenderer.color != bodyColor)
+                    Paint(bodyColor);
+            }
+            else if (carRenderer.material.color != bodyColor)
+            {
+                Paint(bodyColor);
+            }
+        }
 
         if (RaceTrack.Instance == null)
         {
@@ -151,7 +160,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         float impactScale = Mathf.Clamp(amount / 18f, 1f, 2.2f);
         shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration * impactScale);
         flashTimer = Mathf.Max(flashTimer, 0.12f * impactScale);
-        Paint(Color.white);
+        Paint(new Color(1f, 0.3f, 0.3f));
     }
 
     void EnsureBody()
@@ -167,29 +176,51 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void Dress()
     {
-        Color[] palette =
-        {
-            new Color(1f, 0.28f, 0.55f),
-            DemoMaterials.Cyan,
-            new Color(1f, 0.55f, 0.18f),
-            new Color(0.72f, 0.45f, 1f)
-        };
-        bodyColor = palette[Random.Range(0, palette.Length)];
-        Paint(bodyColor);
+        Sprite[] sprites = Resources.LoadAll<Sprite>("RivalShips");
 
-        GameObject cabin = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(cabin.GetComponent<Collider>());
-        cabin.transform.SetParent(transform, false);
-        cabin.transform.localPosition = new Vector3(0f, 0.48f, -0.02f);
-        cabin.transform.localScale = new Vector3(0.55f, 0.42f, 0.32f);
-        DemoMaterials.Paint(cabin.GetComponent<Renderer>(), new Color(0.08f, 0.1f, 0.16f));
+        if (sprites.Length == 0)
+        {
+            Debug.LogWarning("No rival spaceship sprites found.");
+            return;
+        }
+
+        // Hide the original cube
+        if (carRenderer != null)
+            carRenderer.enabled = false;
+
+        // Create the visual object
+        GameObject shipVisual = new GameObject("RivalSprite");
+
+        shipVisual.transform.SetParent(transform, false);
+        shipVisual.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+        shipVisual.transform.localRotation = Quaternion.identity;
+        shipVisual.transform.localScale = new Vector3(4f, 4f, 4f);
+
+        // Select a random spaceship
+        SpriteRenderer spriteRenderer =
+            shipVisual.AddComponent<SpriteRenderer>();
+
+        spriteRenderer.sprite = sprites[Random.Range(0, sprites.Length)];
+
+        bodyColor = Color.white;
+        carRenderer = spriteRenderer;
     }
 
-    void Paint(Color color)
-    {
+    void Paint(Color color){
         if (carRenderer == null) return;
-        if (carRenderer.material.HasProperty("_BaseColor")) carRenderer.material.SetColor("_BaseColor", color);
-        if (carRenderer.material.HasProperty("_Color")) carRenderer.material.SetColor("_Color", color);
+
+        if (carRenderer is SpriteRenderer spriteRenderer)
+        {
+            spriteRenderer.color = color;
+            return;
+        }
+
+        if (carRenderer.material.HasProperty("_BaseColor"))
+            carRenderer.material.SetColor("_BaseColor", color);
+
+        if (carRenderer.material.HasProperty("_Color"))
+            carRenderer.material.SetColor("_Color", color);
+
         carRenderer.material.color = color;
     }
 

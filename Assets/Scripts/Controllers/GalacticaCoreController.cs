@@ -406,7 +406,7 @@ public class GalacticaCoreController : MonoBehaviour
         Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] is TrailRenderer) continue;
+            if (!(renderers[i] is SpriteRenderer)) continue;
             renderers[i].enabled = visible;
         }
     }
@@ -541,18 +541,12 @@ public class GalacticaCoreController : MonoBehaviour
         }
     }
 
-    void StyleShip()
-    {
-        Renderer body = visual != null ? visual.GetComponent<Renderer>() : GetComponentInChildren<Renderer>();
-        DemoMaterials.Paint(body, new Color(0.85f, 0.95f, 1f));
-
-        Transform parent = visual != null ? visual : transform;
-        SpawnPart(parent, PrimitiveType.Cube, new Vector3(0f, 0.42f, -0.05f), new Vector3(0.52f, 0.38f, 0.34f), new Color(0.15f, 0.55f, 0.85f));
-        SpawnPart(parent, PrimitiveType.Cube, new Vector3(-0.32f, 0.05f, -0.48f), new Vector3(0.16f, 0.16f, 0.22f), DemoMaterials.Magenta);
-        SpawnPart(parent, PrimitiveType.Cube, new Vector3(0.32f, 0.05f, -0.48f), new Vector3(0.16f, 0.16f, 0.22f), DemoMaterials.Magenta);
-        AddTrail(parent, new Vector3(-0.32f, 0.05f, -0.62f), DemoMaterials.Cyan);
-        AddTrail(parent, new Vector3(0.32f, 0.05f, -0.62f), DemoMaterials.Magenta);
-    }
+void StyleShip()
+{
+    Transform parent = visual != null ? visual : transform;
+    AddTrail(parent, new Vector3(-0.45f, 0.5f, -0.15f), DemoMaterials.Cyan);
+    AddTrail(parent, new Vector3(0.45f, 0.5f, -0.15f), DemoMaterials.Magenta);
+}
 
     static void SpawnPart(Transform parent, PrimitiveType type, Vector3 localPos, Vector3 localScale, Color color)
     {
@@ -569,11 +563,14 @@ public class GalacticaCoreController : MonoBehaviour
         GameObject go = new GameObject("Wake");
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
+
         TrailRenderer trail = go.AddComponent<TrailRenderer>();
+
         trail.time = 0.32f;
         trail.startWidth = 0.14f;
         trail.endWidth = 0f;
         trail.minVertexDistance = 0.2f;
+
         trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         trail.material = DemoMaterials.Unlit(color);
         trail.startColor = color;

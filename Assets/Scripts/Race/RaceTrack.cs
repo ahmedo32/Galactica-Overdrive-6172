@@ -499,21 +499,51 @@ public class RaceTrack : MonoBehaviour
     GameObject SpawnHazard(float z)
     {
         float lateral = Random.Range(-5.2f, 5.2f);
+
         GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = "Barrier";
+
         go.transform.localScale = new Vector3(1.7f, 1.05f, 1.15f);
         go.transform.position = PositionOnRoad(z, lateral, 0.55f);
         go.transform.rotation = Quaternion.Euler(0f, HeadingDegrees(z), 0f);
 
         BoxCollider collider = go.GetComponent<BoxCollider>();
         collider.isTrigger = true;
+
         Rigidbody body = go.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
 
-        DemoMaterials.Paint(go.GetComponent<Renderer>(), new Color(1f, 0.45f, 0.12f));
+        DemoMaterials.Paint(
+            go.GetComponent<Renderer>(),
+            new Color(1f, 0.45f, 0.12f)
+        );
+
+        // Create the asteroid visual
+        Sprite[] sprites = Resources.LoadAll<Sprite>("Asteroids/Big");
+
+        if (sprites.Length > 0)
+        {
+            go.GetComponent<MeshRenderer>().enabled = false;
+
+            GameObject asteroidVisual = new GameObject("AsteroidSprite");
+            asteroidVisual.transform.SetParent(go.transform, false);
+
+            asteroidVisual.transform.localPosition = Vector3.zero;
+            asteroidVisual.transform.localRotation = Quaternion.identity;
+            asteroidVisual.transform.localScale = new Vector3(3f, 3f, 3f);
+
+            SpriteRenderer spriteRenderer =
+                asteroidVisual.AddComponent<SpriteRenderer>();
+
+            spriteRenderer.sprite =
+                sprites[Random.Range(0, sprites.Length)];
+        }
+
+        // Existing obstacle behavior
         ObstacleHazard hazard = go.AddComponent<ObstacleHazard>();
 
+        // Existing audio implementation
         if (GalacticaCoreController.Instance != null)
         {
             hazard.obstacleCollisionSound =
@@ -522,6 +552,7 @@ public class RaceTrack : MonoBehaviour
             hazard.obstacleDestroySound =
                 GalacticaCoreController.Instance.obstacleDestroySound;
         }
+
         return go;
     }
 

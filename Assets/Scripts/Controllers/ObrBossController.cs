@@ -23,6 +23,8 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private float currentSway;
     private bool bombPlanned;
     private int plannedBombLane;
+    private float hitFlashTimer = 0f;
+    private Color hitColor = new Color(1f, 0.3f, 0.3f);
 
     [Header("Hazard Spawning")]
     [SerializeField] private GameObject bombPrefab;
@@ -37,7 +39,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private float nextDropTime = 0f;
 
     private Renderer orbRenderer;
-    private Color activeColor = new Color(1f, 0.2f, 0.8f); // Neon magenta
+    private Color activeColor = Color.white; // Neon magenta
     private Color stunnedColor = Color.gray;
 
     public float HealthNormalized => maxHealth <= 0f ? 0f : Mathf.Clamp01(currentHealth / maxHealth);
@@ -46,7 +48,10 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private void Awake()
     {
         currentHealth = maxHealth;
-        orbRenderer = GetComponentInChildren<Renderer>();
+        orbRenderer = GetComponentInChildren<SpriteRenderer>();
+        if (orbRenderer == null)
+            orbRenderer = GetComponentInChildren<Renderer>();
+
         Paint(activeColor);
 
         Rigidbody body = GetComponent<Rigidbody>();
@@ -74,6 +79,16 @@ public class OrbBossController : MonoBehaviour, IDamageable
     {
         if (Time.timeScale <= 0f || !RaceHud.RaceStarted) return;
         if (playerTransform == null) return;
+        if (hitFlashTimer > 0f)
+        {
+            hitFlashTimer -= Time.deltaTime;
+
+            if (hitFlashTimer <= 0f &&
+                currentState == OrbState.Active)
+            {
+                Paint(activeColor);
+            }
+        }
 
         // Stay a fixed distance up the freeway and sway across its lanes.
         float z = player != null
@@ -184,6 +199,11 @@ public class OrbBossController : MonoBehaviour, IDamageable
         if (currentState == OrbState.Stunned) return;
 
         currentHealth -= amount;
+
+        // Visual feedback when hit
+        hitFlashTimer = 0.15f;
+        Paint(hitColor);
+
         Debug.Log($"ORB Hit! Health: {currentHealth}/{maxHealth}");
 
         if (currentHealth <= 0f)
@@ -195,6 +215,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private void TriggerStun()
     {
         currentState = OrbState.Stunned;
+        hitFlashTimer = 0f;
         stunTimer = stunDuration;
         if (bombPlanned)
         {
@@ -211,10 +232,16 @@ public class OrbBossController : MonoBehaviour, IDamageable
         }
         Debug.Log("<color=yellow>ORB STUNNED / DISABLED!</color>");
     }
-
     void Paint(Color color)
     {
-        DemoMaterials.Paint(orbRenderer, color);
+        if (orbRenderer is SpriteRenderer spriteRenderer)
+        {
+            spriteRenderer.color = color;
+        }
+        else
+        {
+            DemoMaterials.Paint(orbRenderer, color);
+        }
     }
 
     private void RecoverFromStun()
