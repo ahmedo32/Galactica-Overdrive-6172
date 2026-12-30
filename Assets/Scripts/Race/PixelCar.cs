@@ -2,6 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Replaces a car's cube model with a flat pixel sprite that faces the camera.
+/// Sprite sheets in Assets/Resources/Sprites named after the racer are used first:
+/// 7 columns from full left to full right, rows for exhaust A, exhaust B and boost.
 /// To use bought art, add a rear-view PNG to Assets/Resources/Cars named after the
 /// racer: player, warden, gumiho, dokkaebi or halla.
 /// </summary>
@@ -10,6 +12,13 @@ public class PixelCar : MonoBehaviour
 {
     const float WorldWidth = 2.3f;
     const float Lift = 0.25f;
+
+    const int SheetColumns = 7;
+    const int SheetRows = 3;
+    const float SheetPixelsPerUnit = 96f / WorldWidth;
+    const float DegreesPerFrame = 8f;
+    const float RideHeight = 0.5f;
+    const float ExhaustFps = 14f;
 
     // Left half of each rear view; the right half mirrors it.
     static readonly string[] PlayerArt =
@@ -73,6 +82,9 @@ public class PixelCar : MonoBehaviour
     Sprite white;
     Renderer source;
     RivalCar rival;
+    GalacticaCoreController driver;
+    Sprite[] frames;
+    Sprite[] hitFrames;
 
     /// <param name="body">The mesh whose visibility the sprite copies, so damage blinking still shows.</param>
     public static void Attach(GameObject car, Renderer body, string id, Color color)
@@ -85,11 +97,21 @@ public class PixelCar : MonoBehaviour
     {
         source = body;
         rival = GetComponent<RivalCar>();
+        driver = GetComponent<GalacticaCoreController>();
         foreach (MeshRenderer mesh in GetComponentsInChildren<MeshRenderer>(true))
             mesh.forceRenderingOff = true;
 
+        Texture2D sheet = Resources.Load<Texture2D>("Sprites/" + id);
         Texture2D custom = Resources.Load<Texture2D>("Cars/" + id);
-        if (custom != null)
+        if (sheet != null)
+        {
+            frames = Slice(sheet, SheetColumns, SheetRows, SheetPixelsPerUnit, new Vector2(0.5f, 0f));
+            Texture2D hit = Resources.Load<Texture2D>("Sprites/" + id + "_hit");
+            if (hit != null) hitFrames = Slice(hit, SheetColumns, 1, SheetPixelsPerUnit, new Vector2(0.5f, 0f));
+            normal = frames[SheetColumns / 2];
+            white = normal;
+        }
+        else if (custom != null)
         {
             normal = ToSprite(custom);
             white = normal;
@@ -114,6 +136,12 @@ public class PixelCar : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null || sprite == null) return;
 
+        if (frames != null)
+        {
+            UpdateSheet(cam);
+            return;
+        }
+
         float steer = Mathf.DeltaAngle(cam.transform.eulerAngles.y, transform.eulerAngles.y);
         float lean = Mathf.DeltaAngle(0f, transform.eulerAngles.z) - Mathf.Clamp(steer * 0.4f, -8f, 8f);
         sprite.transform.SetPositionAndRotation(
@@ -121,6 +149,42 @@ public class PixelCar : MonoBehaviour
             cam.transform.rotation * Quaternion.Euler(0f, 0f, lean));
         sprite.enabled = source == null || source.enabled;
         sprite.sprite = rival != null && rival.IsFlashing ? white : normal;
+    }
+
+    void UpdateSheet(Camera cam)
+    {
+        // The frame depends on the angle the car is seen from, so cars in the
+        // outer lanes and in curves also show their side.
+        Vector3 toCar = transform.position - cam.transform.position;
+        float viewYaw = Mathf.Atan2(toCar.x, toCar.z) * Mathf.Rad2Deg;
+        float turn = Mathf.DeltaAngle(viewYaw, transform.eulerAngles.y);
+        int middle = SheetColumns / 2;
+        int column = Mathf.Clamp(middle + Mathf.RoundToInt(turn / DegreesPerFrame), 0, SheetColumns - 1);
+
+        bool boosting = driver != null && driver.IsBoosting;
+        int row = boosting ? 2 : (int)(Time.time * ExhaustFps) % 2;
+        bool flashing = rival != null && rival.IsFlashing && hitFrames != null;
+
+        float lean = Mathf.DeltaAngle(0f, transform.eulerAngles.z);
+        sprite.transform.SetPositionAndRotation(
+            transform.position + Vector3.down * (RideHeight - 0.05f),
+            cam.transform.rotation * Quaternion.Euler(0f, 0f, lean));
+        sprite.enabled = source == null || source.enabled;
+        sprite.sprite = flashing ? hitFrames[column] : frames[row * SheetColumns + column];
+    }
+
+    /// <summary>Cuts a sheet into sprites, left to right and top to bottom.</summary>
+    public static Sprite[] Slice(Texture2D sheet, int columns, int rows, float pixelsPerUnit, Vector2 pivot)
+    {
+        int width = sheet.width / columns;
+        int height = sheet.height / rows;
+        var result = new Sprite[columns * rows];
+        for (int row = 0; row < rows; row++)
+            for (int column = 0; column < columns; column++)
+                result[row * columns + column] = Sprite.Create(sheet,
+                    new Rect(column * width, sheet.height - (row + 1) * height, width, height),
+                    pivot, pixelsPerUnit, 0, SpriteMeshType.FullRect);
+        return result;
     }
 
     void OnEnable()

@@ -1,0 +1,19 @@
+GALACTICA OVERDRIVE - SPRITE PAKETİ
+
+Kurulum: Projeyi commit et, Assets klasörünü projedekiyle birleştir, Unity'ye dön, Play.
+
+Sprites klasörü (hepsi şeffaf PNG, Point filtre):
+player, warden, gumiho, dokkaebi, halla : 1008x252, 7 sütun x 3 satır, kare 144x84
+   sütunlar: tam sol ... düz (4. sütun) ... tam sağ
+   satırlar: egzoz A, egzoz B, turbo
+*_hit      : 7 sütun x 1 satır, vurulma parlaması
+orb        : 6 kare, 80x80 (1-4 aktif, 5-6 sersemlemiş)
+mine       : 4 kare, 64x64 (yanıp sönme)
+obstacles  : 4 çeşit, 80x56 (bariyer, asteroit, variller, uydu)
+space1-3   : 720x360, yatayda ve dikeyde dikişsiz gökyüzü (tur başına bir tane)
+dyson1-3   : 256x256 Dyson küresi (tur başına bir tane)
+
+Değişen kodlar: PixelCar.cs, PixelHazard.cs, SpaceSky.cs, PixelArtImporter.cs
+Bir PNG silinirse oyun o parça için eski görsele döner.
+İnce ayar: araba yüksekliği PixelCar.RideHeight, dönüş hassasiyeti PixelCar.DegreesPerFrame,
+Dyson küresinin boyu ve yeri SpaceSky.LateUpdate içindeki 768f, 240f ve 180f.

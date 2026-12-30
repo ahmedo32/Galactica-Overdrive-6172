@@ -15,6 +15,7 @@ public class SpaceSky : MonoBehaviour
 
     readonly Texture2D[] nebulae = new Texture2D[3];
     readonly Texture2D[] planets = new Texture2D[3];
+    readonly bool[] isDyson = new bool[3];
     GalacticaCoreController ship;
     RectTransform canvasRect;
     RawImage nebula;
@@ -44,8 +45,13 @@ public class SpaceSky : MonoBehaviour
 
         for (int i = 0; i < nebulae.Length; i++)
         {
-            nebulae[i] = Resources.Load<Texture2D>("Backgrounds/Lap" + (i + 1));
-            planets[i] = Resources.Load<Texture2D>("Backgrounds/Planet" + (i + 1));
+            nebulae[i] = Resources.Load<Texture2D>("Sprites/space" + (i + 1));
+            if (nebulae[i] != null) nebulae[i].wrapMode = TextureWrapMode.Repeat;
+            else nebulae[i] = Resources.Load<Texture2D>("Backgrounds/Lap" + (i + 1));
+
+            planets[i] = Resources.Load<Texture2D>("Sprites/dyson" + (i + 1));
+            isDyson[i] = planets[i] != null;
+            if (!isDyson[i]) planets[i] = Resources.Load<Texture2D>("Backgrounds/Planet" + (i + 1));
         }
 
         nebula = MakeLayer("Nebula", new Color(0.8f, 0.8f, 0.8f));
@@ -77,11 +83,17 @@ public class SpaceSky : MonoBehaviour
         nebula.enabled = nebulae[lap] != null;
         nebula.rectTransform.sizeDelta = size;
         nebula.rectTransform.localRotation = level;
-        nebula.uvRect = new Rect(heading / DegreesPerTile, 0f, size.x / tile, size.y / tile);
+        // Wide textures cover more of the sky before they repeat.
+        float aspect = nebulae[lap] != null ? (float)nebulae[lap].width / nebulae[lap].height : 1f;
+        nebula.uvRect = new Rect(heading / (DegreesPerTile * aspect), 0f, size.x / (tile * aspect), size.y / tile);
 
         planet.texture = planets[lap];
         planet.enabled = planets[lap] != null;
-        Vector3 offset = new Vector3(420f - heading * PlanetPixelsPerDegree, 250f, 0f);
+        // The Dyson sphere is large and sits low, so the road runs toward it.
+        planet.rectTransform.sizeDelta = Vector2.one * (isDyson[lap] ? 768f : 320f);
+        Vector3 offset = isDyson[lap]
+            ? new Vector3(240f - heading * PlanetPixelsPerDegree, 180f, 0f)
+            : new Vector3(420f - heading * PlanetPixelsPerDegree, 250f, 0f);
         planet.rectTransform.localPosition = level * offset;
     }
 }

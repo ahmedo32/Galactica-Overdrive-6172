@@ -4,7 +4,7 @@ using UnityEngine;
 // Keeps the portraits crisp and the in-game planets transparent.
 public class PixelArtImporter : AssetPostprocessor
 {
-    public override uint GetVersion() => 3;
+    public override uint GetVersion() => 4;
 
     void OnPreprocessAsset()
     {
@@ -16,7 +16,8 @@ public class PixelArtImporter : AssetPostprocessor
     void OnPreprocessTexture()
     {
         TextureImporter importer = (TextureImporter)assetImporter;
-        if (assetPath.StartsWith("Assets/Resources/Portraits/") || assetPath.StartsWith("Assets/Resources/Cars/"))
+        if (assetPath.StartsWith("Assets/Resources/Portraits/") || assetPath.StartsWith("Assets/Resources/Cars/")
+            || assetPath.StartsWith("Assets/Resources/Sprites/"))
         {
             importer.filterMode = FilterMode.Point;
             importer.npotScale = TextureImporterNPOTScale.None;

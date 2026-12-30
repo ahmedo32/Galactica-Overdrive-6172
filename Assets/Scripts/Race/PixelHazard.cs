@@ -9,6 +9,15 @@ public class PixelHazard : MonoBehaviour
     static readonly Sprite[] sprites = new Sprite[3];
     SpriteRenderer visual;
 
+    // Sheets from Assets/Resources/Sprites; the drawings below are the fallback.
+    const int OrbActiveFrames = 4;
+    const float ObstacleGround = 0.55f;
+    static readonly Sprite[][] sheets = new Sprite[3][];
+    Sprite[] frames;
+    Kind kind;
+    bool isStunned;
+    int variant;
+
     public static PixelHazard Attach(GameObject target, Kind kind)
     {
         PixelHazard existing = target.GetComponent<PixelHazard>();
@@ -18,19 +27,62 @@ public class PixelHazard : MonoBehaviour
         return hazard;
     }
 
-    void Build(Kind kind)
+    void Build(Kind hazardKind)
     {
+        kind = hazardKind;
         foreach (MeshRenderer mesh in GetComponentsInChildren<MeshRenderer>())
             mesh.forceRenderingOff = true;
 
         int index = (int)kind;
+        frames = LoadSheet(kind);
+        if (frames != null)
+        {
+            variant = Random.Range(0, frames.Length);
+            visual = new GameObject(kind + " Pixel Art").AddComponent<SpriteRenderer>();
+            visual.sprite = frames[kind == Kind.Barrier ? variant : 0];
+            return;
+        }
+
         if (sprites[index] == null) sprites[index] = Draw(kind);
         visual = new GameObject(kind + " Pixel Art").AddComponent<SpriteRenderer>();
         visual.sprite = sprites[index];
     }
 
+    static Sprite[] LoadSheet(Kind kind)
+    {
+        int index = (int)kind;
+        if (sheets[index] != null && sheets[index][0] != null) return sheets[index];
+
+        string file = kind == Kind.Orb ? "orb" : kind == Kind.Bomb ? "mine" : "obstacles";
+        Texture2D sheet = Resources.Load<Texture2D>("Sprites/" + file);
+        if (sheet == null) return null;
+
+        int count = kind == Kind.Orb ? 6 : 4;
+        float worldWidth = kind == Kind.Orb ? 3.4f : kind == Kind.Bomb ? 2.6f : 1.9f;
+        Vector2 pivot = new Vector2(0.5f, kind == Kind.Orb ? 0.5f : 0f);
+        sheets[index] = PixelCar.Slice(sheet, count, 1, sheet.width / count / worldWidth, pivot);
+        return sheets[index];
+    }
+
+    void Animate()
+    {
+        if (kind == Kind.Orb)
+            visual.sprite = isStunned
+                ? frames[OrbActiveFrames + (int)(Time.time * 10f) % 2]
+                : frames[(int)(Time.time * 4f) % OrbActiveFrames];
+        else if (kind == Kind.Bomb)
+            visual.sprite = frames[(int)(Time.time * 10f) % frames.Length];
+
+        // Mines and obstacles stand on the road; the ORB floats around its centre.
+        Vector3 position = transform.position;
+        if (kind != Kind.Orb) position += Vector3.down * (ObstacleGround - 0.03f);
+        visual.transform.SetPositionAndRotation(position, Camera.main.transform.rotation);
+    }
+
     public void SetStunned(bool stunned)
     {
+        isStunned = stunned;
+        if (frames != null) return;
         if (visual != null)
             visual.color = stunned ? new Color(0.52f, 0.58f, 0.65f) : Color.white;
     }
@@ -38,6 +90,11 @@ public class PixelHazard : MonoBehaviour
     void LateUpdate()
     {
         if (visual == null || Camera.main == null) return;
+        if (frames != null)
+        {
+            Animate();
+            return;
+        }
         Vector3 scale = transform.lossyScale;
         visual.transform.localScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), 1f);
         visual.transform.SetPositionAndRotation(transform.position, Camera.main.transform.rotation);
