@@ -30,9 +30,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
     [SerializeField] private float bombWarningDuration = 1f;
     private float nextDropTime = 0f;
 
-    private Renderer orbRenderer;
-    private Color activeColor = new Color(1f, 0.2f, 0.8f); // Neon magenta
-    private Color stunnedColor = Color.gray;
+    private PixelHazard orbVisual;
 
     public float HealthNormalized => maxHealth <= 0f ? 0f : Mathf.Clamp01(currentHealth / maxHealth);
     public bool IsStunned => currentState == OrbState.Stunned;
@@ -40,8 +38,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
     private void Awake()
     {
         currentHealth = maxHealth;
-        orbRenderer = GetComponentInChildren<Renderer>();
-        Paint(activeColor);
+        orbVisual = PixelHazard.Attach(gameObject, PixelHazard.Kind.Orb);
 
         Rigidbody body = GetComponent<Rigidbody>();
         if (body == null) body = gameObject.AddComponent<Rigidbody>();
@@ -114,7 +111,7 @@ public class OrbBossController : MonoBehaviour, IDamageable
             DropBomb();
             bombPlanned = false;
             RaceHud.SetOrbWarning(false, plannedBombLane);
-            nextDropTime = Time.time + dropInterval;
+            nextDropTime = Time.time + dropInterval * GameSettings.OrbIntervalScale;
         }
     }
 
@@ -180,21 +177,16 @@ public class OrbBossController : MonoBehaviour, IDamageable
             RaceHud.SetOrbWarning(false, plannedBombLane);
             bombPlanned = false;
         }
-        Paint(stunnedColor);
+        orbVisual.SetStunned(true);
         Debug.Log("<color=yellow>ORB STUNNED / DISABLED!</color>");
-    }
-
-    void Paint(Color color)
-    {
-        DemoMaterials.Paint(orbRenderer, color);
     }
 
     private void RecoverFromStun()
     {
         currentState = OrbState.Active;
         currentHealth = maxHealth; // Reset for next phase
-        Paint(activeColor);
-        nextDropTime = Time.time + dropInterval;
+        orbVisual.SetStunned(false);
+        nextDropTime = Time.time + dropInterval * GameSettings.OrbIntervalScale;
         Debug.Log("<color=magenta>ORB RECOVERED!</color>");
     }
 }

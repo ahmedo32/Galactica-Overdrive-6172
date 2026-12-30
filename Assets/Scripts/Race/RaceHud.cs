@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
@@ -25,6 +24,8 @@ public class RaceHud : MonoBehaviour
     Text distanceText;
     Text calloutText;
     Text stageText;
+    Text timeText;
+    float raceTime;
     Text hintText;
     Text rankText;
     Text rankCountText;
@@ -67,6 +68,10 @@ public class RaceHud : MonoBehaviour
     {
         if (Instance != null) Instance.flashAlpha = 0.42f;
     }
+
+    RadioChatter radio;
+    Canvas hudCanvas;
+    GameObject endMenuButton;
 
     public static void ShowRaceEnd(bool completed)
     {
@@ -116,11 +121,14 @@ public class RaceHud : MonoBehaviour
         countdownAudio.loop = false;
         countdownAudio.volume = 0.6f;
 
-        IntroSequence.ShowOnce(uiFont);
+        radio = RadioChatter.Create(transform, uiFont);
+        GameFlow.Begin(uiFont);
     }
 
     void LateUpdate()
     {
+        // Keep the HUD off the title and menu screens before a race.
+        if (hudCanvas != null) hudCanvas.enabled = RaceStarted || !GameFlow.ScreenOpen;
         UpdateNameTags();
     }
 
@@ -136,7 +144,6 @@ public class RaceHud : MonoBehaviour
             {
                 tag = MakeText(nameTagRoot, uiFont, "", 22, TextAnchor.LowerCenter,
                     new Vector2(0.5f, 0f), Vector2.zero, new Vector2(200f, 28f), Color.white);
-                tag.fontStyle = FontStyle.Bold;
                 tag.gameObject.AddComponent<Outline>().effectColor = Color.black;
                 nameTags.Add(rival, tag);
             }
@@ -151,10 +158,12 @@ public class RaceHud : MonoBehaviour
 
     void Update()
     {
-        if (IntroSequence.IsPlaying) return;
+        if (GameFlow.Busy) return;
 
         Keyboard keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame
+        Gamepad startPad = Gamepad.current;
+        if (((keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                || (startPad != null && startPad.startButton.wasPressedThisFrame))
             && (endOverlay == null || !endOverlay.activeSelf))
         {
             if (pauseOverlay.activeSelf)
@@ -168,8 +177,11 @@ public class RaceHud : MonoBehaviour
         if (endOverlay != null && endOverlay.activeSelf)
         {
             Gamepad gamepad = Gamepad.current;
-            if ((keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
-                || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame))
+            bool onMenuButton = EventSystem.current != null
+                && EventSystem.current.currentSelectedGameObject == endMenuButton;
+            if (!onMenuButton
+                && ((keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+                    || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame)))
                 RetryRace();
             return;
         }
@@ -296,9 +308,15 @@ public class RaceHud : MonoBehaviour
         endSubtitle.text = completed
             ? "FINISHED " + Ordinal(playerPlace) + " OF " + standings.Count
             : "YOU WERE IN " + Ordinal(playerPlace) + " OF " + standings.Count + " WHEN DESTROYED";
+        if (completed)
+        {
+            bool newBest = RaceRecords.Submit(GameSettings.Difficulty, raceTime);
+            endSubtitle.text += "\nTIME " + RaceRecords.Format(raceTime) + (newBest ? "  NEW BEST!" : "");
+        }
         retryLabel.text = completed ? "RACE AGAIN" : "TRY AGAIN";
         BuildStandings(standings);
         endOverlay.SetActive(true);
+        if (radio != null) radio.PlayEnding(completed, playerPlace);
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
@@ -310,8 +328,23 @@ public class RaceHud : MonoBehaviour
     {
         if (retrying) return;
         retrying = true;
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        GameFlow.RestartRace();
+    }
+
+    void ReturnToMenu()
+    {
+        if (retrying) return;
+        retrying = true;
+        GameFlow.ReturnToMainMenu();
+    }
+
+    void OpenPauseSettings()
+    {
+        GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        GameMenu.Open(MenuPages.Settings(), uiFont, () =>
+        {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(selected);
+        });
     }
 
     void PauseGame()
@@ -337,6 +370,11 @@ public class RaceHud : MonoBehaviour
 
     void UpdateRaceCountdown(){
         if (RaceStarted){
+            if (ship != null && !ship.IsRaceFinished)
+            {
+                raceTime += Time.deltaTime;
+                timeText.text = "TIME " + RaceRecords.Format(raceTime);
+            }
             if (goMessageTimer > 0f)
             {
                 goMessageTimer -= Time.deltaTime;
@@ -375,6 +413,7 @@ public class RaceHud : MonoBehaviour
         GameObject canvasGo = new GameObject("RaceOverlay");
         canvasGo.transform.SetParent(transform, false);
         Canvas canvas = canvasGo.AddComponent<Canvas>();
+        hudCanvas = canvas;
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 20;
         canvasGo.AddComponent<GraphicRaycaster>();
@@ -390,27 +429,30 @@ public class RaceHud : MonoBehaviour
         CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E   6172", 26, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 36f), DemoMaterials.Cyan, out _);
 
-        Image rankPanel = MakeImage(canvasGo.transform, new Color(0.02f, 0.04f, 0.1f, 0.86f));
+        Image rankPanel = MakeImage(canvasGo.transform, new Color(0.025f, 0.035f, 0.085f, 0.92f));
         RectTransform rankPanelRect = rankPanel.rectTransform;
         rankPanelRect.anchorMin = new Vector2(0f, 1f);
         rankPanelRect.anchorMax = new Vector2(0f, 1f);
         rankPanelRect.pivot = new Vector2(0f, 1f);
         rankPanelRect.anchoredPosition = new Vector2(32f, -96f);
         rankPanelRect.sizeDelta = new Vector2(240f, 224f);
+        ArcadePanel.Style(rankPanel, DemoMaterials.Cyan);
 
         MakeText(canvasGo.transform, font, "LAP", 16, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(50f, -108f), new Vector2(200f, 24f), Color.white);
-        stageText = MakeText(canvasGo.transform, font, "01 / 03", 44, TextAnchor.UpperLeft,
+        stageText = MakeText(canvasGo.transform, font, "01 / 03", 36, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(50f, -128f), new Vector2(200f, 54f), DemoMaterials.Amber);
-        stageText.fontStyle = FontStyle.Bold;
 
         MakeText(canvasGo.transform, font, "RACE POSITION", 16, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(50f, -184f), new Vector2(200f, 24f), Color.white);
         rankText = MakeText(canvasGo.transform, font, "1ST", 42, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(50f, -202f), new Vector2(200f, 48f), DemoMaterials.Amber);
-        rankText.fontStyle = FontStyle.Bold;
         rankCountText = MakeText(canvasGo.transform, font, "OF 05", 18, TextAnchor.UpperLeft,
             new Vector2(0f, 1f), new Vector2(50f, -250f), new Vector2(200f, 24f), new Color(0.85f, 0.93f, 1f));
+
+        timeText = MakeText(canvasGo.transform, font, "TIME 0:00.00", 22, TextAnchor.UpperLeft,
+            new Vector2(0f, 1f), new Vector2(50f, -332f), new Vector2(300f, 30f), Color.white);
+        timeText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         speedText = MakeText(canvasGo.transform, font, "0", 78, TextAnchor.LowerRight,
             new Vector2(1f, 0f), new Vector2(-48f, 78f), new Vector2(320f, 90f), DemoMaterials.Amber);
@@ -419,7 +461,6 @@ public class RaceHud : MonoBehaviour
 
         distanceText = MakeText(canvasGo.transform, font, "00000 M", 26, TextAnchor.LowerCenter,
             new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(260f, 36f), Color.white);
-        distanceText.fontStyle = FontStyle.Bold;
 
         hullText = MakeText(canvasGo.transform, font, "HULL", 16, TextAnchor.LowerLeft,
             new Vector2(0f, 0f), new Vector2(48f, 74f), new Vector2(320f, 22f), new Color(1f, 1f, 1f, 0.7f));
@@ -493,7 +534,6 @@ public class RaceHud : MonoBehaviour
 
         orbBossStatusText = MakeText(orbBossPanel.transform, font, "ORB", 16, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -2f), new Vector2(480f, 22f), Color.white);
-        orbBossStatusText.fontStyle = FontStyle.Bold;
 
         Image orbHealthBg = MakeImage(orbBossPanel.transform, new Color(1f, 1f, 1f, 0.16f));
         RectTransform orbHealthBgRect = orbHealthBg.rectTransform;
@@ -518,6 +558,7 @@ public class RaceHud : MonoBehaviour
             "A D  STEER    W S  SPEED    SHIFT  DRIFT    MOUSE  AIM    CLICK / CTRL  FIRE                RMB / TAB / LB  WEAPON MODE    HOLD WHEEL  REPAIR    SPACE  OVERDRIVE    ESC  MENU",
                         15, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1700f, 24f),
             new Color(1f, 1f, 1f, 0.75f));
+        RetroFont.UseBody(hintText, 15);
 
         flash = MakeImage(canvasGo.transform, new Color(1f, 0.15f, 0.35f, 0f));
         RectTransform flashRect = flash.rectTransform;
@@ -548,7 +589,6 @@ public class RaceHud : MonoBehaviour
 
         countdownText = MakeText(canvasGo.transform, font, "3", 96, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(500f, 140f), DemoMaterials.Amber);
-        countdownText.fontStyle = FontStyle.Bold;
     }
 
     void BuildOrbWarning(Transform parent, Font font)
@@ -560,10 +600,10 @@ public class RaceHud : MonoBehaviour
         panelRect.pivot = new Vector2(0.5f, 1f);
         panelRect.anchoredPosition = new Vector2(0f, -138f);
         panelRect.sizeDelta = new Vector2(420f, 48f);
+        ArcadePanel.Style(orbWarningPanel, DemoMaterials.Amber, true);
         orbWarningText = MakeText(orbWarningPanel.transform, font, "ORB TARGETING CENTER LANE", 22,
             TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero,
             new Vector2(400f, 44f), Color.white);
-        orbWarningText.fontStyle = FontStyle.Bold;
         orbWarningPanel.gameObject.SetActive(false);
     }
 
@@ -586,10 +626,10 @@ public class RaceHud : MonoBehaviour
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
         panelRect.sizeDelta = new Vector2(820f, 560f);
+        ArcadePanel.Style(panel, DemoMaterials.Cyan);
 
         endTitle = MakeText(panel.transform, font, "RACE OVER", 48, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(740f, 68f), DemoMaterials.Cyan);
-        endTitle.fontStyle = FontStyle.Bold;
         endSubtitle = MakeText(panel.transform, font, "", 22, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(740f, 38f), Color.white);
 
@@ -613,9 +653,12 @@ public class RaceHud : MonoBehaviour
         GameObject buttonObject = new GameObject("RetryButton");
         buttonObject.transform.SetParent(panel.transform, false);
         Image buttonImage = buttonObject.AddComponent<Image>();
-        buttonImage.color = DemoMaterials.Magenta;
+        buttonImage.color = Color.white;
+        ArcadePanel.Style(buttonImage, DemoMaterials.Magenta, true);
         retryButton = buttonObject.AddComponent<Button>();
         retryButton.targetGraphic = buttonImage;
+        HighlightSelection(retryButton);
+        retryButton.onClick.AddListener(GameAudio.Click);
         retryButton.onClick.AddListener(RetryRace);
         retryButton.navigation = new Navigation { mode = Navigation.Mode.Automatic };
 
@@ -623,12 +666,14 @@ public class RaceHud : MonoBehaviour
         buttonRect.anchorMin = new Vector2(0.5f, 0f);
         buttonRect.anchorMax = new Vector2(0.5f, 0f);
         buttonRect.pivot = new Vector2(0.5f, 0f);
-        buttonRect.anchoredPosition = new Vector2(0f, 24f);
+        buttonRect.anchoredPosition = new Vector2(-170f, 24f);
         buttonRect.sizeDelta = new Vector2(300f, 68f);
 
         retryLabel = MakeText(buttonObject.transform, font, "TRY AGAIN", 25, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 60f), Color.white);
-        retryLabel.fontStyle = FontStyle.Bold;
+
+        CreatePauseButton(panel.transform, font, "MAIN MENU", new Vector2(170f, -222f), ReturnToMenu);
+        endMenuButton = panel.transform.Find("MAIN MENUButton").gameObject;
         endOverlay.SetActive(false);
 
         if (EventSystem.current == null)
@@ -659,15 +704,17 @@ public class RaceHud : MonoBehaviour
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(480f, 390f);
+        panelRect.sizeDelta = new Vector2(480f, 560f);
+        ArcadePanel.Style(panel, DemoMaterials.Cyan);
 
         Text title = MakeText(panel.transform, font, "PAUSED", 44, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -42f), new Vector2(420f, 64f), DemoMaterials.Cyan);
-        title.fontStyle = FontStyle.Bold;
 
-        CreatePauseButton(panel.transform, font, "RESUME", new Vector2(0f, 55f), ResumeGame);
-        CreatePauseButton(panel.transform, font, "RESTART", new Vector2(0f, -35f), RetryRace);
-        CreatePauseButton(panel.transform, font, "QUIT", new Vector2(0f, -125f), QuitGame);
+        CreatePauseButton(panel.transform, font, "RESUME", new Vector2(0f, 130f), ResumeGame);
+        CreatePauseButton(panel.transform, font, "RESTART", new Vector2(0f, 50f), RetryRace);
+        CreatePauseButton(panel.transform, font, "SETTINGS", new Vector2(0f, -30f), OpenPauseSettings);
+        CreatePauseButton(panel.transform, font, "MAIN MENU", new Vector2(0f, -110f), ReturnToMenu);
+        CreatePauseButton(panel.transform, font, "QUIT", new Vector2(0f, -190f), GameFlow.Quit);
         pauseOverlay.SetActive(false);
     }
 
@@ -677,10 +724,13 @@ public class RaceHud : MonoBehaviour
         GameObject buttonObject = new GameObject(label + "Button");
         buttonObject.transform.SetParent(parent, false);
         Image image = buttonObject.AddComponent<Image>();
-        image.color = DemoMaterials.Magenta;
+        image.color = Color.white;
+        ArcadePanel.Style(image, DemoMaterials.Magenta, true);
         Button button = buttonObject.AddComponent<Button>();
         button.targetGraphic = image;
+        HighlightSelection(button);
         button.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+        button.onClick.AddListener(GameAudio.Click);
         button.onClick.AddListener(onClick);
 
         RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
@@ -690,19 +740,19 @@ public class RaceHud : MonoBehaviour
         buttonRect.anchoredPosition = position;
         buttonRect.sizeDelta = new Vector2(300f, 64f);
 
-        Text buttonLabel = MakeText(buttonObject.transform, font, label, 24, TextAnchor.MiddleCenter,
+        MakeText(buttonObject.transform, font, label, 24, TextAnchor.MiddleCenter,
             new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(280f, 58f), Color.white);
-        buttonLabel.fontStyle = FontStyle.Bold;
     }
 
-    void QuitGame()
+    // Dim unselected buttons so keyboard and gamepad players can see where they are.
+    static void HighlightSelection(Button button)
     {
-        Time.timeScale = 1f;
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color(0.09f, 0.1f, 0.2f);
+        colors.highlightedColor = new Color(0.38f, 0.17f, 0.38f);
+        colors.selectedColor = colors.highlightedColor;
+        colors.pressedColor = new Color(0.12f, 0.42f, 0.48f);
+        button.colors = colors;
     }
 
     void BuildStandings(List<RaceTrack.RacerStanding> standings)
@@ -769,7 +819,7 @@ public class RaceHud : MonoBehaviour
         Text text = go.AddComponent<Text>();
         text.font = font;
         text.text = content;
-        text.fontSize = size;
+        text.fontSize = RetroFont.ArcadeSize(size);
         text.alignment = align;
         text.color = color;
         text.raycastTarget = false;
@@ -796,8 +846,6 @@ public class RaceHud : MonoBehaviour
 
     static Font LoadFont()
     {
-        Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-        return font;
+        return RetroFont.Arcade;
     }
 }

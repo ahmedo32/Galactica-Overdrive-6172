@@ -596,7 +596,7 @@ public class GalacticaCoreController : MonoBehaviour
         invulnTimer = 0.7f;
         ResetDraft();
         CancelDrift();
-        currentHullHealth -= damage;
+        currentHullHealth -= damage * GameSettings.DamageScale;
         speedScale = Mathf.Clamp(slowPenalty, 0.35f, 1f);
 
         float side = Vector3.Dot(sourceWorldPosition - transform.position, transform.right);
@@ -637,6 +637,7 @@ public class GalacticaCoreController : MonoBehaviour
         SpawnPart(parent, PrimitiveType.Cube, new Vector3(0.32f, 0.05f, -0.48f), new Vector3(0.16f, 0.16f, 0.22f), DemoMaterials.Magenta);
         AddTrail(parent, new Vector3(-0.32f, 0.05f, -0.62f), DemoMaterials.Cyan);
         AddTrail(parent, new Vector3(0.32f, 0.05f, -0.62f), DemoMaterials.Magenta);
+        PixelCar.Attach(gameObject, body, "player", new Color(0.82f, 0.9f, 1f));
     }
 
     static void SpawnPart(Transform parent, PrimitiveType type, Vector3 localPos, Vector3 localScale, Color color)
@@ -713,7 +714,7 @@ public class GalacticaCoreController : MonoBehaviour
     {
         if (engine == null) return;
         engine.pitch = Mathf.Lerp(0.72f, 1.55f, Speed01);
-        engine.volume = IsBoosting ? 0.16f : IsDrafting ? 0.13f : 0.09f;
+        engine.volume = GameFlow.Busy ? 0f : IsBoosting ? 0.16f : IsDrafting ? 0.13f : 0.09f;
     }
 
     static AudioClip EngineClip()

@@ -11,7 +11,7 @@ Galactica Overdrive 6172 is a Unity arcade-racing prototype that combines high-s
 - ORB encounter with lane-aware bomb targeting, a health bar, and a visible stunned state.
 - Two selectable cannon modes: rapid fire and slower, stronger Power shots.
 - Overdrive charged by racing actions such as near misses and overtakes.
-- In-game pause, restart, and quit menu.
+- Studio splash, title screen, main menu, settings, and an in-game pause menu.
 - Runtime-generated HUD and visual effects.
 
 ## Requirements
@@ -63,11 +63,20 @@ With neither `W` nor `S` held, the car returns toward its cruise speed.
 | Repair hull | Hold left trigger |
 | Activate Overdrive | South face button (A on Xbox-style controllers) |
 
-Pause and results screens support mouse interaction and keyboard/gamepad navigation. On the results screen, `Enter`, keypad `Enter`, `Space`, or the gamepad South button starts another race.
+Menus support mouse, keyboard, and gamepad navigation. On the results screen, `Enter`, `Space`, or the gamepad South button starts another race while **Try Again** is selected.
 
 ## How to play
 
-On launch, a title screen leads into a scrolling story crawl. Press `Enter`, `Space`, click, or the gamepad South button to continue or skip. Restarting a race does not replay it.
+On launch, the Pellium Studios splash leads to the title screen and then the main menu: **Start Race**, **Difficulty**, **Story**, **Best Times**, **Settings**, **Controls**, **Credits**, and **Quit**. The first race of a session opens with the story crawl. Settings (volume, music, pixel filter, fullscreen, screen shake, radio chatter) are saved between launches. Fullscreen only takes effect in a player build.
+
+Difficulty changes rival speed, collision damage, and how often the ORB drops bombs. The best finishing time is saved for each difficulty.
+
+### Replacing the built-in art and music
+
+The cars, ORB, bombs, and barriers are pixel sprites drawn in code, and the music is synthesised in code. To use your own cars or music:
+
+- Cars: rear-view PNGs in `Assets/Resources/Cars` named `player`, `warden`, `gumiho`, `dokkaebi`, or `halla`.
+- Music: clips in `Assets/Resources/Music` named `menu` and `race`.
 
 The four rivals have their own styles:
 
@@ -77,6 +86,14 @@ The four rivals have their own styles:
 | Gumiho | Fastest, but slowed longer by cannon hits |
 | Dokkaebi | Changes lanes constantly |
 | Halla | Steady line, shrugs off cannon hits sooner |
+
+Portrait radio messages play at the start, on laps 2 and 3, when your hull is low, when a rival passes you, and on the finish screen.
+
+## Art credits
+
+- Character portraits (`Assets/Resources/Portraits`): [10 pixel art portraits](https://opengameart.org/content/10-pixel-art-portraits) by Michele 'Buch' Bucelli ([OGA profile](https://opengameart.org/users/buch)), licensed [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/). The credit is required.
+- Space backgrounds and planets (`Assets/Art`, `Assets/Resources/Backgrounds`): Screaming Brain Studios, CC0.
+- Fonts (`Assets/Resources/Fonts`): Press Start 2P and VT323 from Google Fonts, SIL Open Font License (licence files alongside).
 
 1. The player and rivals wait at the start while the **3–2–1–GO** countdown runs.
 2. Steer between the three lanes, accelerate or brake, and race through three laps.
@@ -107,7 +124,7 @@ Overdrive is activated with `Space` and requires at least 50% charge. Charge is 
 
 ## HUD and race flow
 
-The race HUD is built at runtime by `RaceHud`. It displays speed, distance, lap, position, hull health, Overdrive charge, weapon mode, and ORB status when an ORB controller is present. `Esc` opens a pause menu with **Resume**, **Restart**, and **Quit**. Restart reloads the active scene and starts a fresh countdown.
+The race HUD is built at runtime by `RaceHud`. It displays speed, distance, lap, position, hull health, Overdrive charge, weapon mode, and ORB status when an ORB controller is present. `Esc` or gamepad Start opens a pause menu with **Resume**, **Restart**, **Settings**, **Main Menu**, and **Quit**. Restart reloads the active scene and starts a fresh countdown.
 
 The finish screen lists the player and active rivals in descending order of track distance. Completing the race in first place displays a win; other finishing positions display a loss. If the player is destroyed, the screen shows the player's place and the standings at that moment.
 
@@ -119,7 +136,12 @@ The finish screen lists the player and active rivals in descending order of trac
 | `Assets/Scripts/Controllers/GalacticaCoreController.cs` | Player movement, hull, Overdrive, aiming, and firing |
 | `Assets/Scripts/Race/RaceTrack.cs` | Track generation, lap markers, hazards, rivals, and standings |
 | `Assets/Scripts/Race/RaceHud.cs` | Runtime HUD, countdown, pause menu, and race results |
+| `Assets/Scripts/Race/ArcadePanel.cs` | Shared panel and button styling |
+| `Assets/Scripts/Race/PixelHazard.cs` | Pixel-art ORB, bombs, and barrier visuals |
 | `Assets/Scripts/Race/RaceCamera.cs` | Camera follow behavior |
+| `Assets/Scripts/Menu/GameFlow.cs` | Order of splash, title, menu, story, and race |
+| `Assets/Scripts/Menu/MenuPages.cs` | Menu screens; add new ones here |
+| `Assets/Scripts/Menu/GameMenu.cs` | Draws menu pages and handles menu input |
 | `Assets/Scripts/RivalCar.cs` | Rival pacing, lane changes, collisions, and shot slowdown |
 | `Assets/Scripts/Controllers/ObrBossController.cs` | ORB movement, damage/stun state, warnings, and bomb drops |
 | `Assets/Scripts/OrbBomb.cs` | Bomb movement, interception, and player damage |

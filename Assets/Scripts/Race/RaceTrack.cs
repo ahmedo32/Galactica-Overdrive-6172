@@ -512,7 +512,6 @@ public class RaceTrack : MonoBehaviour
         body.isKinematic = true;
         body.useGravity = false;
 
-        DemoMaterials.Paint(go.GetComponent<Renderer>(), new Color(1f, 0.45f, 0.12f));
         go.AddComponent<ObstacleHazard>();
         return go;
     }

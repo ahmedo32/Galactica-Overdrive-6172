@@ -1,14 +1,16 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
+using Random = UnityEngine.Random;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Title screen and story crawl shown once per launch, before the first countdown.
+/// The title screen and the story crawl.
 /// </summary>
 public class IntroSequence : MonoBehaviour
 {
     public static bool IsPlaying { get; private set; }
-    static bool seen;
+    Action onDone;
 
     const float CrawlSpeed = 110f;
     const float InputDelay = 0.3f;
@@ -32,17 +34,33 @@ public class IntroSequence : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        seen = false;
         IsPlaying = false;
     }
 
-    public static void ShowOnce(Font font)
+    public static void ShowTitle(Font font, Action done)
     {
-        IsPlaying = false;
-        if (seen) return;
+        Create(font, done);
+    }
 
+    public static void ShowStory(Font font, Action done)
+    {
+        Create(font, done).StartCrawl();
+    }
+
+    static IntroSequence Create(Font font, Action done)
+    {
         IsPlaying = true;
-        new GameObject("IntroSequence").AddComponent<IntroSequence>().Build(font);
+        IntroSequence intro = new GameObject("IntroSequence").AddComponent<IntroSequence>();
+        intro.onDone = done;
+        intro.Build(font);
+        return intro;
+    }
+
+    void StartCrawl()
+    {
+        titleGroup.SetActive(false);
+        crawl.gameObject.SetActive(true);
+        inputTimer = InputDelay;
     }
 
     void Build(Font font)
@@ -73,11 +91,13 @@ public class IntroSequence : MonoBehaviour
 
         titleGroup = new GameObject("Title", typeof(RectTransform));
         titleGroup.transform.SetParent(transform, false);
-        MakeText(titleGroup.transform, font, "GALACTICA\nOVERDRIVE", 130, new Vector2(0f, 130f), DemoMaterials.Cyan);
+        Text title = MakeText(titleGroup.transform, font, "GALACTICA\nOVERDRIVE", 130, new Vector2(0f, 130f), DemoMaterials.Cyan);
+        title.lineSpacing = 1.25f;
         MakeText(titleGroup.transform, font, "6 1 7 2", 70, new Vector2(0f, -100f), DemoMaterials.Magenta);
         prompt = MakeText(titleGroup.transform, font, "PRESS ENTER TO START", 34, new Vector2(0f, -320f), DemoMaterials.Amber);
 
         crawl = MakeText(transform, font, Story, 58, Vector2.zero, DemoMaterials.Amber);
+        RetroFont.UseBody(crawl, 58);
         crawl.horizontalOverflow = HorizontalWrapMode.Wrap;
         RectTransform rect = crawl.rectTransform;
         rect.anchorMin = new Vector2(0.5f, 0f);
@@ -93,7 +113,7 @@ public class IntroSequence : MonoBehaviour
         skip.rectTransform.anchorMin = new Vector2(1f, 0f);
         skip.rectTransform.anchorMax = new Vector2(1f, 0f);
         skip.rectTransform.pivot = new Vector2(1f, 0f);
-        skip.rectTransform.sizeDelta = new Vector2(420f, 30f);
+        skip.rectTransform.sizeDelta = new Vector2(600f, 30f);
         skip.rectTransform.anchoredPosition = new Vector2(-24f, 16f);
     }
 
@@ -105,12 +125,7 @@ public class IntroSequence : MonoBehaviour
         if (titleGroup.activeSelf)
         {
             prompt.enabled = Mathf.Repeat(Time.unscaledTime, 1f) < 0.65f;
-            if (advance)
-            {
-                titleGroup.SetActive(false);
-                crawl.gameObject.SetActive(true);
-                inputTimer = InputDelay;
-            }
+            if (advance) Finish();
             return;
         }
 
@@ -137,9 +152,9 @@ public class IntroSequence : MonoBehaviour
 
     void Finish()
     {
-        seen = true;
         IsPlaying = false;
         Destroy(gameObject);
+        onDone?.Invoke();
     }
 
     static Image MakeImage(Transform parent, Color color)
@@ -159,8 +174,7 @@ public class IntroSequence : MonoBehaviour
         Text text = go.AddComponent<Text>();
         text.font = font;
         text.text = content;
-        text.fontSize = size;
-        text.fontStyle = FontStyle.Bold;
+        text.fontSize = RetroFont.ArcadeSize(size);
         text.alignment = TextAnchor.UpperCenter;
         text.color = color;
         text.raycastTarget = false;

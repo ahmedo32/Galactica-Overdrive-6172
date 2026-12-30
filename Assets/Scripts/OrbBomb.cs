@@ -16,8 +16,7 @@ public class OrbBomb : MonoBehaviour, IDamageable
         body.isKinematic = true;
         body.useGravity = false;
 
-        Renderer rend = GetComponent<Renderer>();
-        DemoMaterials.Paint(rend, new Color(1f, 0.35f, 0.15f));
+        PixelHazard.Attach(gameObject, PixelHazard.Kind.Bomb);
         fallSpeed = 0f;
     }
 

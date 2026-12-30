@@ -58,6 +58,7 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     public Color BodyColor => bodyColor;
     public bool IsAlive => true;
+    public bool IsFlashing => flashTimer > 0f;
     public float Distance => distanceAlongTrack;
     public string RacerName => racerName;
 
@@ -114,6 +115,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         pace = Random.Range(profile.MinPace, profile.MaxPace);
         bodyColor = profile.Color;
         Paint(bodyColor);
+        PixelCar.Attach(gameObject, carRenderer, racerName.ToLowerInvariant(), bodyColor);
     }
 
     void Update()
@@ -159,7 +161,7 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void UpdatePace()
     {
-        float desired = pace;
+        float desired = pace * GameSettings.RivalSpeedScale;
         if (player != null)
         {
             float gap = distanceAlongTrack - player.Distance;

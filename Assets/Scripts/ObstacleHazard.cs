@@ -25,6 +25,7 @@ public class ObstacleHazard : MonoBehaviour, IDamageable
         if (body == null) body = gameObject.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
+        PixelHazard.Attach(gameObject, PixelHazard.Kind.Barrier);
     }
 
     private void OnTriggerEnter(Collider other)

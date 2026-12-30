@@ -18,7 +18,7 @@ public class RaceCamera : MonoBehaviour
 
     public static void Shake(float amount)
     {
-        if (Instance == null) return;
+        if (Instance == null || !GameSettings.ScreenShake) return;
         Instance.shake = Mathf.Max(Instance.shake, amount);
     }
 
@@ -35,6 +35,7 @@ public class RaceCamera : MonoBehaviour
         cam.backgroundColor = DemoMaterials.Sky;
         cam.nearClipPlane = 0.15f;
         cam.farClipPlane = 800f;
+        SpaceSky.Attach(cam, driver);
         Snap();
     }
 
