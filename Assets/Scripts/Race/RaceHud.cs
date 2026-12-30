@@ -57,6 +57,9 @@ public class RaceHud : MonoBehaviour
     float countdownRemaining = 3f;
     float goMessageTimer;
     bool retrying;
+    Transform nameTagRoot;
+    readonly Dictionary<RivalCar, Text> nameTags = new Dictionary<RivalCar, Text>();
+    const float NameTagRange = 90f;
     const float HullWidth = 280f;
     const float OverdriveMessageDuration = 1.5f;
 
@@ -112,10 +115,44 @@ public class RaceHud : MonoBehaviour
         countdownAudio.playOnAwake = false;
         countdownAudio.loop = false;
         countdownAudio.volume = 0.6f;
+
+        IntroSequence.ShowOnce(uiFont);
+    }
+
+    void LateUpdate()
+    {
+        UpdateNameTags();
+    }
+
+    void UpdateNameTags()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || nameTagRoot == null) return;
+
+        for (int i = 0; i < RivalCar.Active.Count; i++)
+        {
+            RivalCar rival = RivalCar.Active[i];
+            if (!nameTags.TryGetValue(rival, out Text tag))
+            {
+                tag = MakeText(nameTagRoot, uiFont, "", 22, TextAnchor.LowerCenter,
+                    new Vector2(0.5f, 0f), Vector2.zero, new Vector2(200f, 28f), Color.white);
+                tag.fontStyle = FontStyle.Bold;
+                tag.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                nameTags.Add(rival, tag);
+            }
+
+            Vector3 point = cam.WorldToScreenPoint(rival.transform.position + Vector3.up * 1.3f);
+            tag.enabled = point.z > 0f && point.z < NameTagRange;
+            tag.text = rival.RacerName;
+            tag.color = rival.BodyColor;
+            tag.rectTransform.position = new Vector3(point.x, point.y, 0f);
+        }
     }
 
     void Update()
     {
+        if (IntroSequence.IsPlaying) return;
+
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame
             && (endOverlay == null || !endOverlay.activeSelf))
@@ -345,6 +382,10 @@ public class RaceHud : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+
+        // Built first so the rest of the HUD draws over the name tags.
+        nameTagRoot = new GameObject("NameTags", typeof(RectTransform)).transform;
+        nameTagRoot.SetParent(canvasGo.transform, false);
 
         CreateText(canvasGo.transform, font, "G A L A C T I C A   O V E R D R I V E   6172", 26, TextAnchor.UpperCenter,
             new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(900f, 36f), DemoMaterials.Cyan, out _);

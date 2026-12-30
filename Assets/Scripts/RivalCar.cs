@@ -10,11 +10,33 @@ public class RivalCar : MonoBehaviour, IDamageable
     [SerializeField] private float laneChangeSpeed = 3.5f;
     [SerializeField] private float shotSlowMultiplier = 0.45f;
     [SerializeField] private float shotSlowDuration = 2.5f;
-    const float MinPace = 33f;
-    const float MaxPace = 36f;
-    const float RubberBandStrength = 0.08f;
     const float RubberBandStartGap = 8f;
     const float RubberBandFullGap = 40f;
+    const float BlockMinLead = 5f;
+    const float BlockMaxLead = 35f;
+
+    class Profile
+    {
+        public string Name;
+        public Color Color;
+        public float MinPace, MaxPace;
+        public float MinLaneTime, MaxLaneTime;
+        public float BlockChance;
+        public float RubberBand;
+        public float ShotSlowScale;
+    }
+
+    static readonly Profile[] Profiles =
+    {
+        new Profile { Name = "WARDEN", Color = new Color(0.3f, 0.45f, 1f), MinPace = 34.5f, MaxPace = 35.5f,
+            MinLaneTime = 1.5f, MaxLaneTime = 2.5f, BlockChance = 0.75f, RubberBand = 0.12f, ShotSlowScale = 1f },
+        new Profile { Name = "GUMIHO", Color = new Color(1f, 0.25f, 0.75f), MinPace = 35.5f, MaxPace = 36.5f,
+            MinLaneTime = 2.4f, MaxLaneTime = 4.8f, RubberBand = 0.08f, ShotSlowScale = 1.4f },
+        new Profile { Name = "DOKKAEBI", Color = new Color(0.35f, 0.95f, 0.35f), MinPace = 33f, MaxPace = 36f,
+            MinLaneTime = 0.9f, MaxLaneTime = 2.2f, RubberBand = 0.08f, ShotSlowScale = 1f },
+        new Profile { Name = "HALLA", Color = new Color(0.55f, 0.95f, 1f), MinPace = 33.5f, MaxPace = 34.5f,
+            MinLaneTime = 5f, MaxLaneTime = 8f, RubberBand = 0.08f, ShotSlowScale = 0.5f }
+    };
 
     float targetLaneX;
     float laneX;
@@ -32,7 +54,9 @@ public class RivalCar : MonoBehaviour, IDamageable
     Renderer carRenderer;
     GalacticaCoreController player;
     string racerName;
+    Profile profile = Profiles[0];
 
+    public Color BodyColor => bodyColor;
     public bool IsAlive => true;
     public float Distance => distanceAlongTrack;
     public string RacerName => racerName;
@@ -42,7 +66,6 @@ public class RivalCar : MonoBehaviour, IDamageable
         transform.localScale = new Vector3(1.5f, 0.8f, 2.5f);
         carRenderer = GetComponent<Renderer>();
         if (carRenderer == null) carRenderer = GetComponentInChildren<Renderer>();
-        pace = Random.Range(MinPace, MaxPace);
         PickNewLane();
         EnsureBody();
         Dress();
@@ -62,7 +85,7 @@ public class RivalCar : MonoBehaviour, IDamageable
     {
         player = FindAnyObjectByType<GalacticaCoreController>();
         if (string.IsNullOrEmpty(racerName))
-            racerName = "RIVAL " + Mathf.Max(1, Active.IndexOf(this) + 1).ToString("00");
+            AssignIdentity();
         if (!positionInitialized && RaceTrack.Instance != null)
         {
             laneX = RaceTrack.Instance.LateralOf(transform.position);
@@ -81,7 +104,16 @@ public class RivalCar : MonoBehaviour, IDamageable
         laneX = lateral;
         targetLaneX = lateral;
         positionInitialized = true;
-        racerName = "RIVAL " + Mathf.Max(1, Active.IndexOf(this) + 1).ToString("00");
+        AssignIdentity();
+    }
+
+    void AssignIdentity()
+    {
+        profile = Profiles[Mathf.Max(0, Active.IndexOf(this)) % Profiles.Length];
+        racerName = profile.Name;
+        pace = Random.Range(profile.MinPace, profile.MaxPace);
+        bodyColor = profile.Color;
+        Paint(bodyColor);
     }
 
     void Update()
@@ -132,7 +164,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         {
             float gap = distanceAlongTrack - player.Distance;
             float pull = Mathf.InverseLerp(RubberBandStartGap, RubberBandFullGap, Mathf.Abs(gap));
-            desired *= 1f - Mathf.Sign(gap) * pull * RubberBandStrength;
+            desired *= 1f - Mathf.Sign(gap) * pull * profile.RubberBand;
         }
         if (shotSlowTimer > 0f)
             desired *= shotSlowMultiplier;
@@ -144,19 +176,23 @@ public class RivalCar : MonoBehaviour, IDamageable
         if (RaceTrack.Instance != null)
         {
             int lane = Random.Range(0, RaceTrack.Instance.LaneCount);
+            float lead = player != null ? distanceAlongTrack - player.Distance : 0f;
+            // Only blocks from ahead, so it never swerves into a car alongside.
+            if (lead > BlockMinLead && lead < BlockMaxLead && Random.value < profile.BlockChance)
+                lane = RaceTrack.Instance.LaneFor(player.LateralOffset);
             float laneJitter = RaceTrack.Instance.LaneWidth * 0.05f;
             targetLaneX = RaceTrack.Instance.LaneCenter(lane) + Random.Range(-laneJitter, laneJitter);
         }
         else
             targetLaneX = Random.Range(-4f, 4f);
 
-        nextLaneChangeTime = Time.time + Random.Range(2.4f, 4.8f);
+        nextLaneChangeTime = Time.time + Random.Range(profile.MinLaneTime, profile.MaxLaneTime);
     }
 
     public void TakeDamage(float amount)
     {
         float impactScale = Mathf.Clamp(amount / 18f, 1f, 2.2f);
-        shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration * impactScale);
+        shotSlowTimer = Mathf.Max(shotSlowTimer, shotSlowDuration * impactScale * profile.ShotSlowScale);
         flashTimer = Mathf.Max(flashTimer, 0.12f * impactScale);
         Paint(Color.white);
     }
@@ -174,16 +210,6 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     void Dress()
     {
-        Color[] palette =
-        {
-            new Color(1f, 0.28f, 0.55f),
-            DemoMaterials.Cyan,
-            new Color(1f, 0.55f, 0.18f),
-            new Color(0.72f, 0.45f, 1f)
-        };
-        bodyColor = palette[Random.Range(0, palette.Length)];
-        Paint(bodyColor);
-
         GameObject cabin = GameObject.CreatePrimitive(PrimitiveType.Cube);
         Destroy(cabin.GetComponent<Collider>());
         cabin.transform.SetParent(transform, false);

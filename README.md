@@ -67,6 +67,17 @@ Pause and results screens support mouse interaction and keyboard/gamepad navigat
 
 ## How to play
 
+On launch, a title screen leads into a scrolling story crawl. Press `Enter`, `Space`, click, or the gamepad South button to continue or skip. Restarting a race does not replay it.
+
+The four rivals have their own styles:
+
+| Rival | Style |
+| --- | --- |
+| Warden | Keeps close and moves to block your lane |
+| Gumiho | Fastest, but slowed longer by cannon hits |
+| Dokkaebi | Changes lanes constantly |
+| Halla | Steady line, shrugs off cannon hits sooner |
+
 1. The player and rivals wait at the start while the **3–2–1–GO** countdown runs.
 2. Steer between the three lanes, accelerate or brake, and race through three laps.
 3. Aim with the reticle and fire at rivals to slow them. Shooting does not eliminate rival cars.
