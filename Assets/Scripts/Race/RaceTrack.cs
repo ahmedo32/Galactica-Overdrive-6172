@@ -25,6 +25,7 @@ public class RaceTrack : MonoBehaviour
 
     const float RoadHalf = 10f;
     const float LapLength = 600f;
+    const float LapBlendLength = 200f;
     const int TotalLaps = 3;
     const float Behind = 28f;
     const float Ahead = 220f;
@@ -169,7 +170,7 @@ public class RaceTrack : MonoBehaviour
     {
         float raceDistance = Mathf.Max(0f, z - raceStartDistance);
         int lap = Mathf.FloorToInt(raceDistance / LapLength);
-        float lapBlend = Mathf.SmoothStep(0f, 1f, Mathf.Repeat(raceDistance, LapLength) / 40f);
+        float lapBlend = Mathf.SmoothStep(0f, 1f, Mathf.Repeat(raceDistance, LapLength) / LapBlendLength);
         float wave = Mathf.Lerp(CenterWave(z, lap), CenterWave(z, lap + 1), lapBlend);
         float intro = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(raceStartDistance + 36f, raceStartDistance + 90f, z));
         return wave * intro;

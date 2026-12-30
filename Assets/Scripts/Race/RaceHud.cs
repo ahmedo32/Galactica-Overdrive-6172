@@ -10,6 +10,12 @@ public class RaceHud : MonoBehaviour
 {
     public static RaceHud Instance { get; private set; }
     public static bool RaceStarted { get; private set; }
+    [Header("Countdown Audio")]
+    public AudioClip countdownSound;
+    public AudioClip raceStartSound;
+
+    private AudioSource countdownAudio;
+    private int lastCountdownNumber = -1;
 
     GalacticaCoreController ship;
     OrbBossController orbBoss;
@@ -24,6 +30,7 @@ public class RaceHud : MonoBehaviour
     Text rankCountText;
     Text orbWarningText;
     Image hullFill;
+    Text hullText;
     Image overdriveFill;
     Text overdriveLevelText;
     Text weaponModeText;
@@ -100,6 +107,11 @@ public class RaceHud : MonoBehaviour
         orbBoss = FindAnyObjectByType<OrbBossController>();
         uiFont = LoadFont();
         Build(uiFont);
+        
+        countdownAudio = gameObject.AddComponent<AudioSource>();
+        countdownAudio.playOnAwake = false;
+        countdownAudio.loop = false;
+        countdownAudio.volume = 0.6f;
     }
 
     void Update()
@@ -147,6 +159,9 @@ public class RaceHud : MonoBehaviour
         float hull = ship.HullNormalized;
         hullFill.rectTransform.sizeDelta = new Vector2(HullWidth * hull, 12f);
         hullFill.color = Color.Lerp(new Color(1f, 0.28f, 0.38f), new Color(0.45f, 1f, 0.75f), hull);
+
+        hullText.text = ship.IsRepairing ? "REPAIRING  -  GUNS OFFLINE" : "HULL";
+        hullText.color = ship.IsRepairing ? new Color(0.45f, 1f, 0.75f) : new Color(1f, 1f, 1f, 0.7f);
 
         float overdrive = ship.OverdriveNormalized;
         overdriveFill.rectTransform.sizeDelta = new Vector2(HullWidth * overdrive, 12f);
@@ -283,10 +298,8 @@ public class RaceHud : MonoBehaviour
             EventSystem.current.SetSelectedGameObject(null);
     }
 
-    void UpdateRaceCountdown()
-    {
-        if (RaceStarted)
-        {
+    void UpdateRaceCountdown(){
+        if (RaceStarted){
             if (goMessageTimer > 0f)
             {
                 goMessageTimer -= Time.deltaTime;
@@ -297,16 +310,28 @@ public class RaceHud : MonoBehaviour
         }
 
         countdownRemaining -= Time.deltaTime;
-        if (countdownRemaining > 0f)
-        {
-            countdownText.text = Mathf.CeilToInt(countdownRemaining).ToString();
+
+        if (countdownRemaining > 0f){
+            int countdownNumber = Mathf.CeilToInt(countdownRemaining);
+            countdownText.text = countdownNumber.ToString();
+
+            if (countdownNumber != lastCountdownNumber){
+                lastCountdownNumber = countdownNumber;
+
+                if (countdownSound != null)
+                    countdownAudio.PlayOneShot(countdownSound);
+            }
+
             return;
         }
 
-        RaceStarted = true;
-        countdownText.text = "GO!";
-        goMessageTimer = 0.75f;
-    }
+    RaceStarted = true;
+    countdownText.text = "GO!";
+    goMessageTimer = 0.75f;
+
+    if (raceStartSound != null)
+        countdownAudio.PlayOneShot(raceStartSound);
+}
 
     void Build(Font font)
     {
@@ -355,8 +380,8 @@ public class RaceHud : MonoBehaviour
             new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(260f, 36f), Color.white);
         distanceText.fontStyle = FontStyle.Bold;
 
-        MakeText(canvasGo.transform, font, "HULL", 16, TextAnchor.LowerLeft,
-            new Vector2(0f, 0f), new Vector2(48f, 74f), new Vector2(120f, 22f), new Color(1f, 1f, 1f, 0.7f));
+        hullText = MakeText(canvasGo.transform, font, "HULL", 16, TextAnchor.LowerLeft,
+            new Vector2(0f, 0f), new Vector2(48f, 74f), new Vector2(320f, 22f), new Color(1f, 1f, 1f, 0.7f));
 
         Image hullBg = MakeImage(canvasGo.transform, new Color(1f, 1f, 1f, 0.12f));
         RectTransform hullBgRect = hullBg.rectTransform;
@@ -449,8 +474,8 @@ public class RaceHud : MonoBehaviour
             new Vector2(0f, 0f), new Vector2(48f, 150f), new Vector2(340f, 38f), DemoMaterials.Cyan);
 
         hintText = MakeText(canvasGo.transform, font,
-            "A D  STEER     W S  SPEED     MOUSE  AIM     CLICK / CTRL  FIRE     RMB / TAB / LB  WEAPON MODE     SPACE  OVERDRIVE     ESC  MENU",
-            15, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1400f, 24f),
+            "A D  STEER    W S  SPEED    SHIFT  DRIFT    MOUSE  AIM    CLICK / CTRL  FIRE                RMB / TAB / LB  WEAPON MODE    HOLD WHEEL  REPAIR    SPACE  OVERDRIVE    ESC  MENU",
+                        15, TextAnchor.LowerCenter, new Vector2(0.5f, 0f), new Vector2(0f, 96f), new Vector2(1700f, 24f),
             new Color(1f, 1f, 1f, 0.75f));
 
         flash = MakeImage(canvasGo.transform, new Color(1f, 0.15f, 0.35f, 0f));

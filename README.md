@@ -40,9 +40,11 @@ The project uses the Universal Render Pipeline (URP), Unity's Input System, and 
 | Accelerate | `W` |
 | Brake / slow down | `S` |
 | Steer | `A` / `D` |
+| Drift | Hold `Left Shift` while steering at speed |
 | Aim cannon | Mouse |
 | Fire cannon | Hold left mouse button or `Left Ctrl` |
 | Toggle Rapid / Power weapon mode | `Right Mouse Button` or `Tab` |
+| Repair hull | Hold the mouse wheel button (middle click) |
 | Activate Overdrive | `Space` |
 | Pause / resume | `Esc` |
 | Aim with keyboard | Arrow keys or `I` / `J` / `K` / `L` |
@@ -54,9 +56,11 @@ With neither `W` nor `S` held, the car returns toward its cruise speed.
 | Action | Input |
 | --- | --- |
 | Steer and accelerate / brake | Left stick |
+| Drift | Hold East face button (B on Xbox-style controllers) while steering at speed |
 | Aim cannon | Right stick |
 | Fire cannon | Right trigger |
 | Toggle Rapid / Power weapon mode | Left shoulder |
+| Repair hull | Hold left trigger |
 | Activate Overdrive | South face button (A on Xbox-style controllers) |
 
 Pause and results screens support mouse interaction and keyboard/gamepad navigation. On the results screen, `Enter`, keypad `Enter`, `Space`, or the gamepad South button starts another race.
@@ -68,8 +72,9 @@ Pause and results screens support mouse interaction and keyboard/gamepad navigat
 3. Aim with the reticle and fire at rivals to slow them. Shooting does not eliminate rival cars.
 4. Shoot Orb bombs before they hit the road. Watch the lane warning and the ORB health/status display.
 5. Avoid hazards to preserve hull health. Colliding with another car causes knockback rather than hull damage.
-6. Near misses and overtakes charge Overdrive. Activate it when the meter has enough charge.
-7. Finish first to win. If hull health reaches zero, the results screen shows the standings at the time of destruction.
+6. Tuck in behind a rival to slipstream: speed builds over 1.2 seconds, and steering out once fully charged gives a short slingshot.
+7. Near misses and overtakes charge Overdrive. Activate it when the meter has enough charge.
+8. Finish first to win. Rivals keep their own pace, so braking or crashing can cost you places. If hull health reaches zero, the results screen shows the standings at the time of destruction.
 
 ### Weapon modes
 
@@ -77,9 +82,17 @@ Pause and results screens support mouse interaction and keyboard/gamepad navigat
 - **Power** fires larger, higher-damage shots with a longer cooldown. Its HUD indicator shows whether the shot is ready or recharging.
 - Toggle modes with `Right Mouse Button` or `Tab`; gamepad users can use the left shoulder button.
 
+### Repairing
+
+Hold the repair button to restore hull health at 8% per second while the car keeps driving. The cannon cannot fire while repairing, so incoming Orb bombs can't be shot down. Release the button to resume firing.
+
+### Drifting
+
+Hold the drift button while steering at speed to start a slide in that direction. Steer into the slide to tighten the line, or against it to widen it. Keep drifting through a bend in the same direction, then release, to earn 10% Overdrive charge. Hitting a wall, hazard, bomb, or car cancels the drift with no reward.
+
 ### Overdrive
 
-Overdrive is activated with `Space` and requires at least 50% charge. Charge is earned through near misses and overtakes. The lower-left HUD shows charge; pressing the activation button before it is ready briefly displays a charging message.
+Overdrive is activated with `Space` and requires at least 50% charge. Charge is earned through near misses, overtakes, and clean drifts. The lower-left HUD shows charge; pressing the activation button before it is ready briefly displays a charging message.
 
 ## HUD and race flow
 

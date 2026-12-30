@@ -1,10 +1,13 @@
 using UnityEngine;
 
-// Detached chase camera. It sits behind the ship and looks up the road
-// so bends swing the horizon before the car has finished turning into them.
+// Detached chase camera. It sits behind the ship along the road and always
+// faces the road direction, so steering never swings the view.
 public class RaceCamera : MonoBehaviour
 {
     public static RaceCamera Instance { get; private set; }
+
+    const float Pitch = 3.6f;
+    const float MaxRoll = 5f;
 
     Transform target;
     GalacticaCoreController ship;
@@ -42,8 +45,10 @@ public class RaceCamera : MonoBehaviour
         float z = ship.Distance;
         float follow = 7.1f;
         float height = 2.75f;
-        Vector3 lag = -target.right * (ship.LateralVelocity * 0.035f);
-        Vector3 desired = target.position - target.forward * follow + Vector3.up * height + lag;
+        float heading = RaceTrack.Instance.HeadingDegrees(z);
+        Vector3 roadForward = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
+        Vector3 lag = -RaceTrack.Instance.Right(z) * (ship.LateralVelocity * 0.035f);
+        Vector3 desired = target.position - roadForward * follow + Vector3.up * height + lag;
 
         if (!snapped)
         {
@@ -55,9 +60,6 @@ public class RaceCamera : MonoBehaviour
             transform.position = Vector3.SmoothDamp(transform.position, desired, ref dampVelocity, 0.09f);
         }
 
-        float lookLateral = Mathf.Lerp(ship.LateralOffset, 0f, 0.55f);
-        Vector3 look = RaceTrack.Instance.PositionOnRoad(z + 26f, lookLateral, 1.15f);
-        Quaternion aim = Quaternion.LookRotation(look - transform.position, Vector3.up);
         float roll = ship.BankAngle * 0.5f;
         if (shake > 0f)
         {
@@ -66,9 +68,7 @@ public class RaceCamera : MonoBehaviour
             roll += Random.Range(-shake, shake) * 4f;
         }
 
-        aim *= Quaternion.Euler(0f, 0f, roll);
-        float turn = 1f - Mathf.Exp(-10f * Time.deltaTime);
-        transform.rotation = Quaternion.Slerp(transform.rotation, aim, turn);
+        transform.rotation = Quaternion.Euler(Pitch, heading, Mathf.Clamp(roll, -MaxRoll, MaxRoll));
 
         if (cam == null) return;
         float fov = Mathf.Lerp(63f, 76f, ship.Speed01);

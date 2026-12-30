@@ -10,11 +10,17 @@ public class RivalCar : MonoBehaviour, IDamageable
     [SerializeField] private float laneChangeSpeed = 3.5f;
     [SerializeField] private float shotSlowMultiplier = 0.45f;
     [SerializeField] private float shotSlowDuration = 2.5f;
+    const float MinPace = 33f;
+    const float MaxPace = 36f;
+    const float RubberBandStrength = 0.08f;
+    const float RubberBandStartGap = 8f;
+    const float RubberBandFullGap = 40f;
+
     float targetLaneX;
     float laneX;
     float distanceAlongTrack;
     float nextLaneChangeTime;
-    float paceBias;
+    float pace;
     float shotSlowTimer;
     float flashTimer;
     float collisionCooldown;
@@ -36,7 +42,7 @@ public class RivalCar : MonoBehaviour, IDamageable
         transform.localScale = new Vector3(1.5f, 0.8f, 2.5f);
         carRenderer = GetComponent<Renderer>();
         if (carRenderer == null) carRenderer = GetComponentInChildren<Renderer>();
-        paceBias = Random.Range(0.94f, 1.05f);
+        pace = Random.Range(MinPace, MaxPace);
         PickNewLane();
         EnsureBody();
         Dress();
@@ -95,7 +101,7 @@ public class RivalCar : MonoBehaviour, IDamageable
             return;
         }
 
-        PaceAgainstPlayer();
+        UpdatePace();
 
         distanceAlongTrack = Mathf.Min(
             distanceAlongTrack + speed * Time.deltaTime,
@@ -119,14 +125,15 @@ public class RivalCar : MonoBehaviour, IDamageable
 
     }
 
-    void PaceAgainstPlayer()
+    void UpdatePace()
     {
-        if (player == null) return;
-
-        float gap = distanceAlongTrack - player.Distance;
-        float desired = player.CruiseSpeed * paceBias;
-        if (gap > 20f) desired = player.CruiseSpeed * 0.92f;
-        else if (gap < -8f) desired = player.CruiseSpeed * 1.08f;
+        float desired = pace;
+        if (player != null)
+        {
+            float gap = distanceAlongTrack - player.Distance;
+            float pull = Mathf.InverseLerp(RubberBandStartGap, RubberBandFullGap, Mathf.Abs(gap));
+            desired *= 1f - Mathf.Sign(gap) * pull * RubberBandStrength;
+        }
         if (shotSlowTimer > 0f)
             desired *= shotSlowMultiplier;
         speed = Mathf.MoveTowards(speed, desired, 10f * Time.deltaTime);

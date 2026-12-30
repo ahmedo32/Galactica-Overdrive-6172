@@ -12,7 +12,12 @@ public class GalacticaCoreController : MonoBehaviour
     [SerializeField] private float maxSpeed = 35f;
     [SerializeField] private float minSpeed = 10f;
     [SerializeField] private float acceleration = 15f;
-    [SerializeField] private float steerSpeed = 16f;
+    [SerializeField] private float steerSpeed = 14f;
+    [SerializeField] private float steerInRate = 45f;
+    [SerializeField] private float steerReleaseRate = 55f;
+    [SerializeField] private float counterSteerRate = 70f;
+    [SerializeField] private float curveDriftStrength = 7f;
+    [SerializeField] private float maxCurveDrift = 8f;
 
     float currentForwardSpeed;
     float bonusSpeed;
@@ -20,14 +25,23 @@ public class GalacticaCoreController : MonoBehaviour
     float speedScale = 1f;
     float lateralOffset;
     float lateralVelocity;
+    float steerVelocity;
+    float knockbackVelocity;
     float boostTimer;
     float boostCooldown;
     float invulnTimer;
     float carCollisionCooldown;
-    float laneReturnTimer;
-    float laneReturnOffset;
     float overdriveCharge;
+    float overdriveBonus;
+    float draftCharge;
+    float slingshotBonus;
+    RivalCar draftTarget;
     float displayedBank;
+    float bendDriftTime;
+    float driftYaw;
+    int driftDirection;
+    bool driftNeedsRelease;
+    bool repairing;
     bool drafting;
     bool raceFinished;
     readonly Dictionary<RivalCar, float> previousRivalGaps = new Dictionary<RivalCar, float>();
@@ -36,6 +50,31 @@ public class GalacticaCoreController : MonoBehaviour
     const float BoostDuration = 1.15f;
     const float BoostCooldownTime = 5f;
     const float OverdriveActivationCost = 50f;
+    const float KnockbackDecay = 30f;
+    const float MaxVisualBank = 5f;
+    const float DraftMinGap = 1.5f;
+    const float DraftRange = 16f;
+    const float DraftHalfWidth = 2.2f;
+    const float DraftBuildTime = 1.2f;
+    const float DraftDecayTime = 0.6f;
+    const float DraftSpeedBonus = 6f;
+    const float SlingshotSpeedBonus = 8f;
+    const float SlingshotFadeTime = 1.5f;
+    const float OverdriveSpeedBonus = 14f;
+    const float OverdriveRampUp = 40f;
+    const float OverdriveRampDown = 10f;
+    const float MaxBonusSpeed = 16f;
+    const float RepairPerSecond = 8f;
+    const float DriftStartSpeed = 22f;
+    const float DriftStopSpeed = 18f;
+    const float DriftStartSteer = 0.3f;
+    const float DriftLine = 9f;
+    const float DriftLineControl = 4f;
+    const float DriftResponse = 30f;
+    const float DriftYawAngle = 16f;
+    const float DriftRewardCurvature = 0.01f;
+    const float DriftRewardTime = 0.6f;
+    const float DriftRewardCharge = 10f;
 
     [Header("Ship Status")]
     [SerializeField] private float maxHullHealth = 100f;
@@ -68,6 +107,8 @@ public class GalacticaCoreController : MonoBehaviour
     public float LateralVelocity => lateralVelocity;
     public float BankAngle => displayedBank;
     public bool IsDrafting => drafting;
+    public bool IsDrifting => driftDirection != 0;
+    public bool IsRepairing => repairing;
     public bool IsBoosting => boostTimer > 0f;
     public bool BoostReady => boostCooldown <= 0f && overdriveCharge >= OverdriveActivationCost;
     public bool IsRaceFinished => raceFinished;
@@ -178,12 +219,14 @@ public class GalacticaCoreController : MonoBehaviour
 
         bool accelerate = false;
         bool brake = false;
+        bool driftHeld = false;
         float steer = 0f;
 
         if (kb != null)
         {
             accelerate = kb.wKey.isPressed;
             brake = kb.sKey.isPressed;
+            driftHeld = kb.leftShiftKey.isPressed;
             if (kb.dKey.isPressed) steer += 1f;
             if (kb.aKey.isPressed) steer -= 1f;
         }
@@ -194,6 +237,7 @@ public class GalacticaCoreController : MonoBehaviour
             if (stick.y > 0.25f) accelerate = true;
             if (stick.y < -0.25f) brake = true;
             steer += stick.x;
+            if (pad.buttonEast.isPressed) driftHeld = true;
         }
 
         steer = Mathf.Clamp(steer, -1f, 1f);
@@ -205,34 +249,72 @@ public class GalacticaCoreController : MonoBehaviour
         else
             currentForwardSpeed = Mathf.MoveTowards(currentForwardSpeed, baseSpeed, acceleration * 0.55f * Time.deltaTime);
 
-        float speedFactor = Mathf.Lerp(0.78f, 1.12f, Mathf.InverseLerp(minSpeed, maxSpeed, currentForwardSpeed));
-        float desiredLateral = steer * steerSpeed * speedFactor;
-        if (laneReturnTimer > 0f && RaceTrack.Instance != null)
+        UpdateDrift(driftHeld, steer);
+
+        float speedFactor = Mathf.Lerp(0.9f, 1f, Mathf.InverseLerp(minSpeed, maxSpeed, currentForwardSpeed));
+        float desiredSteer = steer * steerSpeed * speedFactor;
+        float response = steerInRate;
+        if (IsDrifting)
         {
-            laneReturnTimer = Mathf.Max(0f, laneReturnTimer - Time.deltaTime);
-            float returnWeight = Mathf.Clamp01(laneReturnTimer / 0.8f);
-            desiredLateral += Mathf.Clamp((laneReturnOffset - lateralOffset) * 2.5f, -8f, 8f) * returnWeight;
+            // Steering into the slide tightens the line; steering against it widens it.
+            desiredSteer = driftDirection * DriftLine + steer * DriftLineControl;
+            response = DriftResponse;
         }
-        float response = steer == 0f ? 16f : 30f;
-        lateralVelocity = Mathf.MoveTowards(lateralVelocity, desiredLateral, response * Time.deltaTime);
+        else if (desiredSteer * steerVelocity < 0f)
+            response = counterSteerRate;
+        else if (Mathf.Abs(desiredSteer) < Mathf.Abs(steerVelocity))
+            response = steerReleaseRate;
+        steerVelocity = Mathf.MoveTowards(steerVelocity, desiredSteer, response * Time.deltaTime);
+    }
+
+    void UpdateDrift(bool driftHeld, float steer)
+    {
+        if (!driftHeld) driftNeedsRelease = false;
+
+        if (IsDrifting)
+        {
+            if (!driftHeld || currentForwardSpeed < DriftStopSpeed)
+            {
+                if (bendDriftTime >= DriftRewardTime)
+                    AddOverdriveCharge(DriftRewardCharge);
+                driftDirection = 0;
+                return;
+            }
+
+            float curvature = RaceTrack.Instance.Curvature(distanceAlongTrack);
+            if (curvature * driftDirection > DriftRewardCurvature)
+                bendDriftTime += Time.deltaTime;
+        }
+        else if (driftHeld && !driftNeedsRelease
+            && Mathf.Abs(steer) > DriftStartSteer && currentForwardSpeed >= DriftStartSpeed)
+        {
+            driftDirection = steer > 0f ? 1 : -1;
+            bendDriftTime = 0f;
+        }
+    }
+
+    // A crash or wall hit ends the slide with no reward, until the button is pressed again.
+    void CancelDrift()
+    {
+        driftDirection = 0;
+        driftNeedsRelease = true;
     }
 
     void UpdateDraftAndBoost()
     {
-        drafting = false;
-        for (int i = 0; i < RivalCar.Active.Count; i++)
-        {
-            RivalCar rival = RivalCar.Active[i];
-            if (rival == null || !rival.IsAlive) continue;
+        RivalCar target = FindDraftTarget();
+        bool slingshot = target == null && draftCharge >= 1f && IsPullingOutFrom(draftTarget);
+        drafting = target != null;
+        draftTarget = target;
+        draftCharge = Mathf.MoveTowards(draftCharge, drafting ? 1f : 0f,
+            Time.deltaTime / (drafting ? DraftBuildTime : DraftDecayTime));
 
-            Vector3 delta = rival.transform.position - transform.position;
-            float ahead = Vector3.Dot(delta, transform.forward);
-            float side = Mathf.Abs(Vector3.Dot(delta, transform.right));
-            if (ahead > 1.2f && ahead < 9.5f && side < 2.35f)
-            {
-                drafting = true;
-                break;
-            }
+        slingshotBonus = Mathf.MoveTowards(slingshotBonus, 0f,
+            SlingshotSpeedBonus / SlingshotFadeTime * Time.deltaTime);
+        if (slingshot)
+        {
+            slingshotBonus = SlingshotSpeedBonus;
+            draftCharge = 0f;
         }
 
         bool boostPressed = false;
@@ -252,9 +334,48 @@ public class GalacticaCoreController : MonoBehaviour
             RaceHud.ShowOverdriveCharging();
         }
 
-        float extra = boostTimer > 0f ? 14f : 0f;
-        float rate = extra > bonusSpeed ? 26f : 14f;
-        bonusSpeed = Mathf.MoveTowards(bonusSpeed, extra, rate * Time.deltaTime);
+        float extra = boostTimer > 0f ? OverdriveSpeedBonus : 0f;
+        float rate = extra > overdriveBonus ? OverdriveRampUp : OverdriveRampDown;
+        overdriveBonus = Mathf.MoveTowards(overdriveBonus, extra, rate * Time.deltaTime);
+        bonusSpeed = Mathf.Min(draftCharge * DraftSpeedBonus + slingshotBonus + overdriveBonus, MaxBonusSpeed);
+    }
+
+    RivalCar FindDraftTarget()
+    {
+        RivalCar nearest = null;
+        float nearestGap = DraftRange;
+        for (int i = 0; i < RivalCar.Active.Count; i++)
+        {
+            RivalCar rival = RivalCar.Active[i];
+            if (rival == null || !rival.IsAlive) continue;
+
+            float gap = rival.Distance - distanceAlongTrack;
+            float side = Mathf.Abs(lateralOffset - RaceTrack.Instance.LateralOf(rival.transform.position));
+            if (gap > DraftMinGap && gap < nearestGap && side < DraftHalfWidth)
+            {
+                nearest = rival;
+                nearestGap = gap;
+            }
+        }
+        return nearest;
+    }
+
+    // Only the player's own steering counts, not the rival changing lanes away.
+    bool IsPullingOutFrom(RivalCar rival)
+    {
+        if (rival == null || !rival.IsAlive) return false;
+
+        float gap = rival.Distance - distanceAlongTrack;
+        float offset = lateralOffset - RaceTrack.Instance.LateralOf(rival.transform.position);
+        return gap > -2f && gap < DraftRange
+            && Mathf.Abs(offset) >= DraftHalfWidth && offset * steerVelocity > 0f;
+    }
+
+    void ResetDraft()
+    {
+        draftCharge = 0f;
+        slingshotBonus = 0f;
+        draftTarget = null;
     }
 
     void UpdateOverdriveCharge()
@@ -316,20 +437,28 @@ public class GalacticaCoreController : MonoBehaviour
         distanceAlongTrack = Mathf.Min(distanceAlongTrack + speed * dt, track.FinishDistance);
         float z = distanceAlongTrack;
 
-        float push = -track.Curvature(z) * Mathf.Min(speed, 38f) * 7.5f;
-        lateralVelocity = Mathf.Clamp(lateralVelocity + push * dt, -steerSpeed * 1.4f, steerSpeed * 1.4f);
+        float curveDrift = Mathf.Clamp(-track.Curvature(z) * speed * curveDriftStrength, -maxCurveDrift, maxCurveDrift);
+        lateralVelocity = Mathf.Clamp(steerVelocity + curveDrift + knockbackVelocity, -steerSpeed, steerSpeed);
+        knockbackVelocity = Mathf.MoveTowards(knockbackVelocity, 0f, KnockbackDecay * dt);
 
         float limit = track.HalfWidth - 1.15f;
         lateralOffset += lateralVelocity * dt;
+        // At a wall, keep only enough steering to cancel a drift pulling away from it.
+        if (IsDrifting && Mathf.Abs(lateralOffset) > limit)
+            CancelDrift();
         if (lateralOffset > limit)
         {
             lateralOffset = limit;
             lateralVelocity = Mathf.Min(lateralVelocity, 0f);
+            steerVelocity = Mathf.Min(steerVelocity, Mathf.Max(0f, -curveDrift));
+            knockbackVelocity = Mathf.Min(knockbackVelocity, 0f);
         }
         else if (lateralOffset < -limit)
         {
             lateralOffset = -limit;
             lateralVelocity = Mathf.Max(lateralVelocity, 0f);
+            steerVelocity = Mathf.Max(steerVelocity, Mathf.Min(0f, -curveDrift));
+            knockbackVelocity = Mathf.Max(knockbackVelocity, 0f);
         }
 
         transform.position = track.PositionOnRoad(z, lateralOffset, 0.5f);
@@ -342,12 +471,13 @@ public class GalacticaCoreController : MonoBehaviour
 
     void UpdateBank(float dt)
     {
-        float steerVisual = Mathf.Clamp(lateralVelocity / Mathf.Max(0.01f, steerSpeed), -1f, 1f);
+        float steerVisual = Mathf.Clamp(steerVelocity / Mathf.Max(0.01f, steerSpeed), -1f, 1f);
         float curve = RaceTrack.Instance.Curvature(distanceAlongTrack) * Mathf.Min(TravelSpeed, 38f);
-        float targetBank = Mathf.Clamp(-steerVisual * 24f - curve * 42f, -28f, 28f);
+        float targetBank = Mathf.Clamp(-steerVisual * 4f - curve * 3f, -MaxVisualBank, MaxVisualBank);
         displayedBank = Mathf.Lerp(displayedBank, targetBank, 1f - Mathf.Exp(-8f * dt));
 
-        float heading = RaceTrack.Instance.HeadingDegrees(distanceAlongTrack) + steerVisual * 8f;
+        driftYaw = Mathf.Lerp(driftYaw, driftDirection * DriftYawAngle, 1f - Mathf.Exp(-10f * dt));
+        float heading = RaceTrack.Instance.HeadingDegrees(distanceAlongTrack) + steerVisual * 8f + driftYaw;
         float nose = Mathf.Clamp((baseSpeed - currentForwardSpeed) * 0.1f, -3f, 4f);
         transform.rotation =
             Quaternion.AngleAxis(heading, Vector3.up) *
@@ -406,6 +536,15 @@ public class GalacticaCoreController : MonoBehaviour
         if (toggleWeaponMode)
             powerShotMode = !powerShotMode;
 
+        bool repairHeld = (mouse != null && mouse.middleButton.isPressed)
+            || (pad != null && pad.leftTrigger.isPressed);
+        repairing = repairHeld && currentHullHealth < maxHullHealth;
+        if (repairing)
+        {
+            currentHullHealth = Mathf.Min(maxHullHealth, currentHullHealth + RepairPerSecond * Time.deltaTime);
+            return;
+        }
+
         bool firing = (mouse != null && mouse.leftButton.isPressed)
             || (kb != null && kb.leftCtrlKey.isPressed)
             || (pad != null && pad.rightTrigger.isPressed);
@@ -455,12 +594,14 @@ public class GalacticaCoreController : MonoBehaviour
         if (invulnTimer > 0f || currentHullHealth <= 0f || raceFinished) return;
 
         invulnTimer = 0.7f;
+        ResetDraft();
+        CancelDrift();
         currentHullHealth -= damage;
         speedScale = Mathf.Clamp(slowPenalty, 0.35f, 1f);
 
         float side = Vector3.Dot(sourceWorldPosition - transform.position, transform.right);
         if (Mathf.Abs(side) > 0.08f)
-            lateralVelocity = Mathf.Clamp(lateralVelocity - Mathf.Sign(side) * 11f, -22f, 22f);
+            knockbackVelocity = -Mathf.Sign(side) * 11f;
 
         RaceCamera.Shake(0.45f);
         RaceHud.PulseDamage();
@@ -475,15 +616,13 @@ public class GalacticaCoreController : MonoBehaviour
             return;
 
         carCollisionCooldown = 0.55f;
-        int lane = RaceTrack.Instance.LaneFor(lateralOffset);
-        laneReturnOffset = RaceTrack.Instance.LaneCenter(lane);
-        laneReturnTimer = 1.25f;
-
+        ResetDraft();
+        CancelDrift();
         float side = Vector3.Dot(sourceWorldPosition - transform.position, transform.right);
         float knockDirection = Mathf.Abs(side) > 0.08f ? -Mathf.Sign(side) : -Mathf.Sign(lateralVelocity);
         if (Mathf.Approximately(knockDirection, 0f))
             knockDirection = Random.value < 0.5f ? -1f : 1f;
-        lateralVelocity = Mathf.Clamp(lateralVelocity + knockDirection * 12f, -22f, 22f);
+        knockbackVelocity = knockDirection * 12f;
         RaceCamera.Shake(0.2f);
     }
 

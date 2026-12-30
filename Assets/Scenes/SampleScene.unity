@@ -169,7 +169,12 @@ MonoBehaviour:
   maxSpeed: 35
   minSpeed: 10
   acceleration: 15
-  steerSpeed: 15
+  steerSpeed: 14
+  steerInRate: 45
+  steerReleaseRate: 55
+  counterSteerRate: 70
+  curveDriftStrength: 7
+  maxCurveDrift: 8
   trackHalfWidth: 8
   maxHullHealth: 100
   reticleUI: {fileID: 1138883512}
